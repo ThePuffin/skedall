@@ -17,7 +17,7 @@ Team selectors use stable callback identifiers (`teams` and `teamsFilter`). `Sel
 - **Month filter** — groups games by month and allows filtering to a single month
 - **Previous scores toggle** — shows/hides past results
 - **Sticky filter header** on small devices
-- **Auto-scroll** to the first upcoming game
+- **Auto-scroll** to the nearest upcoming game after changing the selected team, league, or opponent; falls back to the most recent past game when no upcoming game is available
 
 ## State Variables
 
@@ -45,6 +45,7 @@ Team selectors use stable callback identifiers (`teams` and `teamsFilter`). `Sel
 |                        |               | cancelled instead of piling up                                            |
 | `debounceTimerRef`     | `Ref<Timeout>` | Debounce timer (300 ms) on team/league selection changes: only the last   |
 |                        |               | selection within the window fires the API chain                           |
+| `scrollAfterSelectionRef` | `Ref<boolean>` | Keeps the requested auto-scroll pending until matching games have loaded |
 | `isTeamAccordionOpen`  | `boolean`     | Accordion state for team filter. Defaults to `true` (open on every screen size) |
 | `isDateAccordionOpen`  | `boolean`     | Accordion state for date filter. Defaults to `width >= ACCORDION_MAX_WIDTH` — closed on medium screens and open on large screens |
 | `teamAccordionLabel`   | `string`      | Dynamic label for team/league accordion     |
@@ -68,15 +69,15 @@ Persists the selected team to localStorage and updates `teamSelected`, `leagueOf
 
 ### `handleTeamSelectionChange(teamSelectedId)`
 
-Called when the user changes the main team. Resets `teamFilter` and `monthFilter`, updates URL params, persists to localStorage and Firestore.
+Called when the user changes the main team. Resets `teamFilter` and `monthFilter`, updates URL params, persists to localStorage and Firestore, and schedules auto-scroll to the nearest matching game.
 
 ### `handleTeamFilterChange(teamSelectedId)`
 
-Called when the user changes the opponent (VS) filter. Only updates `teamFilter`.
+Called when the user changes the opponent (VS) filter. Updates `teamFilter` and schedules auto-scroll to the nearest matching game.
 
 ### `handleLeagueSelectionChange(leagueSelectedId)`
 
-Called when the user changes the league. Resets filters, updates URL params, selects a team in the new league (from stored selection, favorites, or random).
+Called when the user changes the league. Resets filters, updates URL params, selects a team in the new league (from stored selection, favorites, or random), and schedules auto-scroll after its games load.
 
 ### `getGamesFromApi()`
 
@@ -115,6 +116,14 @@ Groups games by month (`"January 2026"` format). Applies:
    of the day for that team via `filter`, so doubleheaders with 2 games the same
    day both display)
 3. Returns `[{ month, games }]` array, filtered to months with games
+
+### `scrollTargetId`
+
+Uses `getClosestScheduleGameId` on the currently visible games (respecting the selected month):
+
+1. Selects the game with the earliest start time that is now or in the future.
+2. If there are no upcoming games, selects the most recently started past game.
+3. After a team, league, or opponent selection, waits for loading to finish and scrolls that card into view.
 
 ### `uniqueTeamsFromGames`
 
@@ -196,6 +205,7 @@ whole chain is cancelled, not only its first call.
 3. `visibleGamesByMonth` groups games by month
 4. `uniqueTeamsFromGames` builds the opponent list (respecting month filter)
 5. UI renders filters + accordions per month
+6. After a team, league, or opponent change, the nearest upcoming matching game is brought into view; if none exists, the most recent past match is used
 
 ## Accordion Label Behavior
 

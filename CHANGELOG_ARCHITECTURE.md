@@ -2,6 +2,24 @@
 
 > **📚 Per-file documentation:** For detailed AI-readable documentation of each file, see the [`frontend/docs/`](./docs/) directory. Each file has a corresponding `.md` file explaining its purpose, features, state, functions, and data flow.
 
+## Changed: Schedule auto-scroll follows the nearest matching game
+
+After changing the selected team, league, or opponent, Schedule now waits for the
+matching games to load and scrolls to the chronologically nearest upcoming game.
+If there is no upcoming game in the displayed results, it targets the most recent
+past game instead.
+
+### Changes
+
+- **`frontend/app/(tabs)/schedule.tsx`** — defers selection-triggered scrolling until
+  the new games are ready.
+- **`frontend/utils/scheduleScrollTarget.ts`** — selects the closest upcoming game,
+  falling back to the latest past game.
+- **`frontend/utils/scheduleScrollTarget.test.ts`** — covers upcoming, past fallback,
+  and invalid-date cases.
+- **`frontend/docs/schedule.tsx.md`** and **`frontend/docs/scheduleScrollTarget.ts.md`**
+  — document the selection and fallback behavior.
+
 ## Added: Favorite-only score hiding on the index
 
 The index score selector now offers three modes: show every score, hide every score
