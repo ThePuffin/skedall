@@ -7,7 +7,12 @@ import { getCache, saveCache } from '@/utils/fetchData';
 import { syncToFirestore } from '@/utils/syncService';
 import { CardsProps, GameFormatted, Team, type ScoreVisibility } from '@/utils/types';
 import { addFavoriteTeam, translateWord } from '@/utils/utils';
-import { shouldHideFavoriteGameScore } from '@/utils/scoreVisibility';
+import {
+  getScoreRevealGameKey,
+  shouldHideFavoriteGameScore,
+  shouldResetRevealedScore,
+  type ScoreRevealPolicy,
+} from '@/utils/scoreVisibility';
 import { Card } from '@rneui/base';
 import { Icon } from '@rneui/themed';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -27,18 +32,13 @@ import { isScoreVisibility } from './ScoreToggle';
 
 /**
  * Games duplicated across accordions (FAVORITES + league group) render two
- * separate `CardLarge` instances. A module-level set keeps the per-game
- * "score revealed" (eye button) state shared so revealing the score on one
- * card reveals it on its duplicate too. Cross-instance sync goes through the
- * `scoreRevealed` window event (detail: `{ gameKey }`), following the same
- * pattern as the `scoresUpdated` / `favoritesUpdated` events below.
+ * separate `CardLarge` instances. A module-level set keyed by team pair and
+ * UTC start hour keeps the per-game "score revealed" state shared across cards
+ * and tabs, even when provider game IDs differ. Cross-instance sync goes
+ * through the `scoreRevealed` window event (detail: `{ gameKey }`).
  */
 const revealedGameKeys = new Set<string>();
 const SCORE_REVEALED_EVENT = 'scoreRevealed';
-
-function getGameKey(data: GameFormatted): string {
-  return data.uniqueId || `${data.homeTeamId}-${data.awayTeamId}-${data.startTimeUTC}`;
-}
 
 function markGameRevealed(gameKey: string): void {
   revealedGameKeys.add(gameKey);
@@ -187,7 +187,7 @@ export default function CardLarge({
   }, [propShowScores]);
 
   const [modalVisible, setModalVisible] = useState(false);
-  const gameKey = getGameKey(data);
+  const gameKey = getScoreRevealGameKey(data);
   const scoreRevealPolicyRef = useRef<{
     gameKey: string;
     policy: 'show' | 'hide' | 'hide-favorites';
@@ -398,23 +398,18 @@ export default function CardLarge({
   }, [gameKey]);
 
   useEffect(() => {
-    const policy = !showScores
+    const policy: ScoreRevealPolicy = !showScores
       ? 'hide'
       : effectiveHideFavoriteScores && isFavorite
         ? 'hide-favorites'
         : 'show';
-    const previousPolicy = scoreRevealPolicyRef.current;
-    const enteredHiddenPolicy =
-      policy !== 'show' &&
-      (previousPolicy?.gameKey !== gameKey || previousPolicy.policy !== policy);
-
-    if (enteredHiddenPolicy) {
+    const currentPolicy = { gameKey, policy };
+    const shouldResetReveal = shouldResetRevealedScore(scoreRevealPolicyRef.current, currentPolicy);
+    if (shouldResetReveal) {
       revealedGameKeys.delete(gameKey);
-      setScoreRevealed(false);
-    } else if (revealedGameKeys.has(gameKey)) {
-      setScoreRevealed(true);
     }
-    scoreRevealPolicyRef.current = { gameKey, policy };
+    setScoreRevealed(!shouldResetReveal && revealedGameKeys.has(gameKey));
+    scoreRevealPolicyRef.current = currentPolicy;
   }, [showScores, effectiveHideFavoriteScores, isFavorite, gameKey]);
 
   const hasScore = homeTeamScore != null && awayTeamScore != null;

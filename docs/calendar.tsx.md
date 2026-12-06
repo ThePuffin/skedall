@@ -10,6 +10,7 @@ The **Calendar** tab (also called "Agenda") displays games for multiple selected
 - **Team reorder modal** — reorder teams via drag-and-drop
 - **Date range picker** — select a start and end date via `DateRangePicker`
 - **Home/Away game toggle** — filter to home games, away games, or all
+- **Score visibility** — follows the shared score mode (show all, hide all, or hide favorite-team scores); eye-button reveals are shared across tabs for the current app session
 - **Swipe gesture** — swipe left/right on the page to cycle through home / all / away filters
 - **Hidden teams** — hide specific teams from the display
 - **Bookmarked games modal** — view and manage selected games, including past games retained in
@@ -158,7 +159,8 @@ teams.
 2. Fetches all teams from API, plus the selectable-teams list used to restrict the picker
 3. Fetches games for selected teams within the date range
 4. Displays accordions per date, filtered by hidden teams and home/away visibility
-5. Team changes, date changes, and game selections sync to Firestore
+5. Game cards read the shared score visibility preference; hidden scores remain concealed until the card's eye button is pressed, and a revealed game's state is restored across tab navigation for the current session
+6. Team changes, date changes, and game selections sync to Firestore
 
 ## Accordion Label Behavior
 

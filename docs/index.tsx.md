@@ -19,7 +19,7 @@ The team selector uses the stable callback identifier `teamsOfDay`. `Selector` c
 - **League filter** via `FilterSlider` (ALL, star FAVORITES, BOOKMARKS, specific leagues)
 - **Star FAVORITES chip** — filters the displayed day to favorite-team games, for **past, scheduled and in-progress** dates alike; positioned between ALL and BOOKMARKS, and dimmed/non-clickable when the displayed day has no favorite game
 - **Team filter** via `TeamFilter` (search icon + slider)
-- **Three score visibility modes** — show every score, hide every score behind each card's eye button, or show non-favorite scores while keeping favorite-team scores hidden until revealed; applies to live and past games
+- **Three score visibility modes** — show every score, hide every score behind each card's eye button, or show non-favorite scores while keeping favorite-team scores hidden until revealed; applies to live and past games, with reveals shared across tabs for the current app session
 - **Live score updates** every 30 seconds via `fetchLiveScores`
 - **Games grouped by hour** with status sections in a fixed order — **In Progress, Final, Scheduled (by hour), Ended** — for **today and upcoming** dates
 - **Games grouped by league** — for **past** dates (league sections come from the API; games within each section prioritize favorite teams, then bookmarks, then remaining games, with each group ordered oldest to newest)
@@ -111,7 +111,7 @@ Called when the user changes the league/filter:
 
 ### `handleScoreToggle(value)`
 
-Sets and persists the index score display mode. `show` displays all scores, `hide` hides all scores until revealed on each card, and `hide-favorites` shows non-favorite scores while requiring the eye button to reveal favorite-team scores. The mode applies equally to in-progress and past games and is shared with the favorites modal.
+Sets and persists the index score display mode. `show` displays all scores, `hide` hides all scores until revealed on each card, and `hide-favorites` shows non-favorite scores while requiring the eye button to reveal favorite-team scores. The mode applies equally to in-progress and past games and is shared with the favorites modal and other tabs. Dispatches `scoresUpdated` so already-mounted cards refresh immediately.
 
 ### `handleTeamSelectionChange(teamId)`
 
@@ -211,7 +211,7 @@ Leagues with no active games today + `BOOKMARKS` while no bookmarked game is sch
 3. `visibleSections` holds the rendered sections: `visibleLeagueGroups` for a past day, `visibleGamesByHour` otherwise
 4. Live scores update every 30 seconds while the tab is focused (past days: refreshed inside `leagueDayGroups` via `refreshLeagueGroups`)
 5. UI renders one accordion per section
-6. The selected score visibility mode is passed through each accordion to its game cards and saved to cache / Firestore
+6. The selected score visibility mode is passed through each accordion to its game cards, saved to cache / Firestore, and broadcast to mounted cards on other tabs
 
 ## Star FAVORITES Chip (client-side, no refetch)
 

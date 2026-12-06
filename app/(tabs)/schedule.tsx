@@ -943,7 +943,6 @@ export default function Schedule() {
             showDate={true}
             animateEntry={true}
             delay={index * 15}
-            forceShowScores={true}
           />
         );
       }),
@@ -1148,8 +1147,6 @@ export default function Schedule() {
               showDate={true}
               showTime={true}
               isCounted={true}
-              showScores={true}
-              forceShowScores={true}
               filtersHeaderHeight={stickyFiltersHeight}
             />
           </div>

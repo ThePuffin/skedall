@@ -2,6 +2,46 @@
 
 > **📚 Per-file documentation:** For detailed AI-readable documentation of each file, see the [`frontend/docs/`](./docs/) directory. Each file has a corresponding `.md` file explaining its purpose, features, state, functions, and data flow.
 
+## Changed: Revealed scores persist across tab navigation for the session
+
+The shared revealed-game set now survives a card remount instead of being cleared
+when the user navigates between tabs. Revealing a game on the index, Schedule, or
+Calendar therefore reveals that same game on the other pages during the current
+app session. Reveals remain in memory only and are not persisted across sessions.
+The shared key uses the unordered team pair and UTC start date/hour rather than
+the provider's match ID, so pages can recognize the same game even when their
+IDs differ.
+
+### Changes
+
+- **`frontend/components/CardLarge.tsx`** — restores a game's revealed state from
+  the session-level set when the card mounts and keeps duplicate cards synchronized.
+- **`frontend/utils/scoreVisibility.ts`** and
+  **`frontend/utils/scoreVisibility.test.ts`** — define and test the shared
+  team/date/hour game identity and when a hidden-mode change resets a reveal.
+- **`frontend/docs/components/CardLarge.tsx.md`**, **`frontend/docs/scoreVisibility.ts.md`**,
+  **`frontend/docs/index.tsx.md`**, **`frontend/docs/schedule.tsx.md`**, and
+  **`frontend/docs/calendar.tsx.md`** — document session-wide reveal behavior.
+
+## Fixed: Shared score visibility on Schedule and Calendar
+
+Schedule's game cards explicitly forced every score to show, bypassing the
+shared score preference. Those overrides are removed so Schedule cards use the
+same hide-all and hide-favorites behavior as the index. The index now broadcasts
+score preference changes so already-mounted cards on Calendar and other tabs
+update immediately. In hidden modes, each card's eye button still reveals its
+score.
+
+### Changes
+
+- **`frontend/app/(tabs)/schedule.tsx`** — lets game cards use the persisted score
+  visibility preference rather than forcing scores visible.
+- **`frontend/app/(tabs)/index.tsx`** — dispatches `scoresUpdated` when the user
+  changes the score preference.
+- **`frontend/docs/schedule.tsx.md`**, **`frontend/docs/calendar.tsx.md`**,
+  **`frontend/docs/index.tsx.md`**, and **`frontend/docs/components/CardLarge.tsx.md`**
+  — document score-mode propagation and per-card reveal behavior.
+
 ## Changed: Schedule auto-scroll follows the nearest matching game
 
 After changing the selected team, league, or opponent, Schedule now waits for the

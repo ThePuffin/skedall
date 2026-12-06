@@ -13,7 +13,11 @@ The **CardLarge** component displays a single game as a card with team logos, sc
   also reveals it on its duplicate (FAVORITES + league accordions on past days).
   `hideFavoriteScores` can hide favorite-team scores (including live scores) while
   leaving other scores visible; changing to a mode that hides a card resets its reveal.
-  Cards without an explicit score prop also read the persisted `scoreVisibility` preference.
+  Cards without an explicit score prop also read the persisted `scoreVisibility` preference
+  and refresh it when they receive the `scoresUpdated` event. Revealed game keys stay in
+  module memory for the app session, keyed by the unordered team pair and UTC start
+  hour rather than provider game ID, so the reveal is shared across tabs and restored
+  when a card remounts after navigation.
 - **Live badge** — pulsing red dot for live games
 - **Game status** — displays period, clock, final, postponed, etc.
 - **Favorite stars** — add/remove favorite teams
@@ -67,14 +71,14 @@ The **CardLarge** component displays a single game as a card with team logos, sc
 ### `revealScore()`
 
 Marks the game revealed in the module-level `revealedGameKeys` set and dispatches
-a `scoreRevealed` window event (detail: the game key built from `uniqueId`, falling
-back to teams + `startTimeUTC`), then sets the local `scoreRevealed` state. Every
-card listens for the event and initializes from the set, so duplicates of the same
-game stay in sync. Called by the eye reveal button, the live-score link, the card
-press handler and the details opener. Toggling scores off clears the game's entry
-from the set. Entering either hidden mode clears the game's previous reveal once;
-the reveal remains active while the card stays in that mode, until another hidden
-mode is selected.
+a `scoreRevealed` window event (detail: the sorted team IDs plus UTC date and
+start hour), then sets the local `scoreRevealed` state. Every card listens for
+the event and initializes from the set, so copies of the same game stay in sync
+even when their provider game IDs differ. Called by the eye reveal button, the live-score link, the card
+press handler and the details opener. The module-level set retains reveals across
+tab navigation for the current app session; it is not persisted between sessions.
+Entering a different hidden policy for the same mounted card clears its previous
+reveal, while mounting the card in the same hidden mode restores its session reveal.
 
 ### `internalHandleSelection()`
 

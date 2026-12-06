@@ -16,6 +16,7 @@ Team selectors use stable callback identifiers (`teams` and `teamsFilter`). `Sel
 - **Opponent (VS) filter** — filters games by a specific opponent team
 - **Month filter** — groups games by month and allows filtering to a single month
 - **Previous scores toggle** — shows/hides past results
+- **Score visibility** — follows the shared score mode (show all, hide all, or hide favorite-team scores); eye-button reveals are shared across tabs for the current app session
 - **Sticky filter header** on small devices
 - **Auto-scroll** to the nearest upcoming game after changing the selected team, league, or opponent; falls back to the most recent past game when no upcoming game is available
 
@@ -206,6 +207,7 @@ whole chain is cancelled, not only its first call.
 4. `uniqueTeamsFromGames` builds the opponent list (respecting month filter)
 5. UI renders filters + accordions per month
 6. After a team, league, or opponent change, the nearest upcoming matching game is brought into view; if none exists, the most recent past match is used
+7. Game cards read the shared score visibility preference; hidden scores remain concealed until the card's eye button is pressed, and a revealed game's state is restored across tab navigation for the current session
 
 ## Accordion Label Behavior
 

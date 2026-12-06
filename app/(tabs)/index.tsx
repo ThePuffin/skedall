@@ -894,6 +894,9 @@ const handleDateAccordionExpanded = useCallback((expanded: boolean) => {
     setScoreVisibility(value);
     saveCache('scoreVisibility', value);
     saveCache('showScores', value !== 'hide');
+    if (globalThis.window !== undefined) {
+      globalThis.window.dispatchEvent(new Event('scoresUpdated'));
+    }
     if (user) {
       syncToFirestore(user.uid, { scoreVisibility: value, showScores: value !== 'hide' });
     }
