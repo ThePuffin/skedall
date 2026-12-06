@@ -14,7 +14,7 @@ import {
   saveCache,
 } from '@/utils/fetchData';
 import { syncToFirestore } from '@/utils/syncService';
-import { Team, type ScoreVisibility } from '@/utils/types';
+import { GameFormatted, Team, type ScoreVisibility } from '@/utils/types';
 import { translateWord } from '@/utils/utils';
 import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
@@ -31,6 +31,10 @@ import {
 } from 'react-native';
 
 import { maxFavoritesNumber } from '../constants/Constants';
+import { subscribeToGameSelectionChanges } from '@/utils/gameSelectionEvents';
+import { useNativeCalendarSyncSettings } from '@/hooks/useNativeCalendarSync';
+import { Ionicons } from '@expo/vector-icons';
+import { CalendarOptionsModal } from '@/components/CalendarOptionsModal';
 
 const FavModal = ({
   isOpen,
@@ -44,6 +48,14 @@ const FavModal = ({
   onSave: (teams: string[]) => void;
 }) => {
   const { user } = useAuth();
+  const {
+    isSyncEnabled,
+    isSyncing,
+    isReady: isCalendarSyncReady,
+    isAvailable: isCalendarSyncAvailable,
+    toggleCalendarSync,
+    downloadAllFavoritesIcs,
+  } = useNativeCalendarSyncSettings();
   const router = useRouter();
   const [isSmallDevice, setIsSmallDevice] = useState(Dimensions.get('window').width < 768);
   const [localFavorites, setLocalFavorites] = useState<string[]>(favoriteTeams);
@@ -59,9 +71,15 @@ const FavModal = ({
   const hasFavorites = favoriteTeams.length > 0;
   const [isLeagueSelectorOpen, setIsLeagueSelectorOpen] = useState(false);
   const [forceOpenTeamSelector, setForceOpenTeamSelector] = useState(false);
+  const [selectedMatchesCount, setSelectedMatchesCount] = useState(
+    () => getCache<GameFormatted[]>('gameSelected')?.length ?? 0,
+  );
+  const [calendarModalVisible, setCalendarModalVisible] = useState(false);
 
   const textColor = useThemeColor({}, 'text');
+  const iconColor = useThemeColor({}, 'text');
   const backgroundColor = useThemeColor({ light: '#ffffff', dark: '#000' }, 'background');
+  const modalBackgroundColor = backgroundColor;
   const borderColor = useThemeColor({}, 'text');
 
   useEffect(() => {
@@ -99,6 +117,14 @@ const FavModal = ({
     return () => {
       if (subscription?.remove) subscription.remove();
     };
+  }, []);
+
+  useEffect(() => {
+    const refreshSelectedMatchesCount = (): void => {
+      setSelectedMatchesCount(getCache<GameFormatted[]>('gameSelected')?.length ?? 0);
+    };
+    refreshSelectedMatchesCount();
+    return subscribeToGameSelectionChanges(refreshSelectedMatchesCount);
   }, []);
 
   /**
@@ -162,6 +188,8 @@ const FavModal = ({
     }
   }, [isOpen]);
 
+  const hasSelection = localFavorites.some((t) => t && t !== '');
+
   const teamsForFavorites: Team[] = restrictToSelectableTeams(
     allTeams,
     selectableTeams,
@@ -205,10 +233,8 @@ const FavModal = ({
   const handleSelectorOpen = useCallback(() => setIsLeagueSelectorOpen(true), []);
   const handleSelectorClose = useCallback(() => setIsLeagueSelectorOpen(false), []);
 
-  // Check if at least one team is currently selected in the modal
-  const hasSelection = localFavorites.some((t) => t && t !== '');
-
   return (
+<>
     <Modal
       visible={isOpen}
       transparent
@@ -315,6 +341,21 @@ const FavModal = ({
                     includeFavoriteMode
                   />
                 </View>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={translateWord('addToCalendar')}
+                  disabled={selectedMatchesCount === 0 && !isCalendarSyncAvailable}
+                  onPress={() => setCalendarModalVisible(true)}
+                  style={[
+                    styles.calendarExportButton,
+                    (selectedMatchesCount === 0 && !isCalendarSyncAvailable) && styles.disabledCalendarExportButton,
+                  ]}
+                >
+                  <Ionicons name="calendar" size={20} color="#fff" />
+                  <Text style={styles.calendarExportButtonText}>
+                    {translateWord('addToCalendar')}
+                  </Text>
+                </TouchableOpacity>
               </>
             )}
           </ScrollView>
@@ -336,6 +377,21 @@ const FavModal = ({
         </Pressable>
       </Pressable>
     </Modal>
+      <CalendarOptionsModal
+        visible={calendarModalVisible}
+        onClose={() => setCalendarModalVisible(false)}
+        selectedMatchesCount={selectedMatchesCount}
+        isSyncEnabled={isSyncEnabled}
+        isSyncing={isSyncing}
+        isCalendarSyncAvailable={isCalendarSyncAvailable}
+        isCalendarSyncReady={isCalendarSyncReady}
+        toggleCalendarSync={toggleCalendarSync}
+        downloadAllFavoritesIcs={downloadAllFavoritesIcs}
+        textColor={textColor}
+        iconColor={iconColor}
+        modalBackgroundColor={modalBackgroundColor}
+      />
+    </>
   );
 };
 const styles = StyleSheet.create({
@@ -405,6 +461,65 @@ const styles = StyleSheet.create({
   },
   selector: {
     zIndex: 10,
+  },
+  calendarExportButton: {
+    width: '100%',
+    minHeight: 40,
+    marginBottom: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#3157A4',
+  },
+  disabledCalendarExportButton: {
+    opacity: 0.4,
+  },
+  calendarExportButtonText: {
+    color: '#fff',
+    fontSize: 13,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  calendarSyncButton: {
+    width: '100%',
+    minHeight: 40,
+    marginBottom: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexDirection: 'row',
+    gap: 8,
+    backgroundColor: '#475569',
+  },
+  calendarSyncButtonTextContainer: {
+    flex: 1,
+    gap: 2,
+  },
+  calendarSyncButtonText: {
+    color: '#fff',
+    fontSize: 13,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  calendarSyncButtonDescription: {
+    color: '#fff',
+    fontSize: 11,
+    opacity: 0.85,
+    textAlign: 'center',
+  },
+  calendarSyncDescription: {
+    marginTop: 3,
+    fontSize: 11,
+    opacity: 0.8,
+  },
+  calendarSyncError: {
+    marginBottom: 4,
+    color: '#DB4437',
+    fontSize: 12,
   },
 });
 

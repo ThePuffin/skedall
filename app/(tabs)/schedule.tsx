@@ -16,6 +16,7 @@ import {
   getRandomTeamId,
   randomNumber,
   translateFilterLabel,
+  translateLeague,
   translateWord,
 } from '@/utils/utils';
 import { Ionicons } from '@expo/vector-icons';
@@ -977,7 +978,10 @@ export default function Schedule() {
                     <FilterSlider
                       selectedFilter={leagueOfSelectedTeam}
                       onFilterChange={handleLeagueSelectionChange}
-                      availableLeagues={leagues}
+                      data={leagues.map((l) => ({
+                        label: translateLeague(l),
+                        value: l,
+                      }))}
                     />
                   </ThemedElements>
                   <ThemedElements style={{ marginTop: 10, marginBottom: 10 }}>

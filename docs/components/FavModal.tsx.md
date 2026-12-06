@@ -12,6 +12,9 @@ The **FavModal** component is a modal dialog that lets users manage their favori
 - **Firestore sync** — saves preferences to the user's Firestore document when logged in
 - **Cache persistence** — reads/writes `favoriteTeams`, `leaguesSelected`, `scoreVisibility`, legacy `showScores`, and `allLeagues` to cache
 - **Sign-in prompt** — shows a sign-in button when not authenticated
+- **Calendar actions** — exports all selected matches to `.ics` via a dedicated button (disabled when there are none) and
+  offers a separate button to enable/disable automatic native calendar synchronization on supported devices,
+  giving the user the choice between a one-off `.ics` export and continuous device-calendar sync
 - **Event dispatch** — fires `favoritesUpdated`, `leaguesUpdated`, and `scoresUpdated` after save
 - **Forced selection** — opens the team selector if the user tries to save with no favorites
 
@@ -37,6 +40,7 @@ The **FavModal** component is a modal dialog that lets users manage their favori
 | `forceOpenTeamSelector` | `boolean`  | Forces the first team selector to open (save guard) |
 | `allTeams`              | `Team[]`   | Full team catalog (`fetchTeams()`, 24 h-cached)      |
 | `selectableTeams`       | `Team[]`   | Teams pickable as favorites (`fetchSelectableTeams()`) |
+| `selectedMatchesCount`  | `number`   | Number of bookmarked games available for ICS export |
 
 ## Key Memoized / Computed Values
 
@@ -58,6 +62,17 @@ Validates selection (forces team selector open if empty), filters favorites to o
 ### `handleSelectorOpen()` / `handleSelectorClose()`
 
 Toggle the league selector dropdown open state so the team selectors can hide while it's open.
+
+### `handleDownloadAllFavorites()`
+
+Exports the current `gameSelected` list through the shared ICS service. The button is disabled when
+the list is empty; failures are logged and surfaced to the user.
+
+The modal's native-sync button shares the app-wide `useNativeCalendarSyncSettings()` state with the
+Connection page and Calendar tab: its label toggles between "Enable calendar sync" and "Disable
+calendar sync" depending on the current state, it is disabled while syncing or when native calendar
+is unavailable, and tapping it starts/stops automatic reconciliation of bookmarked matches to the
+device calendar. The selected-match count refreshes on cross-screen game-selection events.
 
 ## Data Flow
 

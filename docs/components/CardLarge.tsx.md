@@ -22,6 +22,8 @@ The **CardLarge** component displays a single game as a card with team logos, sc
 - **Game status** — displays period, clock, final, postponed, etc.
 - **Favorite stars** — add/remove favorite teams
 - **Bookmark** — select/deselect games (max 10), including games that have already started or finished
+- **Native calendar sync** — bookmark changes publish a cross-platform selection event so enabled
+  calendar sync immediately creates or removes the corresponding native calendar event
 - **Arena link** — clickable Google Maps link
 - **Game modal** — opens `GameModal` on card press
 - **Entry animation** — fade/scale/slide with IntersectionObserver
@@ -133,3 +135,4 @@ Interrupted/delayed games (`GameStatus.DELAYED`) are excluded from the live badg
    game, while the bookmark pill removes it directly. When bulk selection is enabled, only the
    checkbox toggles the selection; the rest of the card still opens details.
 5. Syncs selections to cache and Firestore
+6. Notifies the native calendar sync service after a bookmark change

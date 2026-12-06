@@ -4,6 +4,7 @@ import { GameStatus, leagueLogos } from '@/constants/enum';
 import { useAuth } from '@/context/AuthContext';
 import { getGamesStatus, isGameAwaitingFinalization } from '@/utils/date';
 import { getCache, saveCache } from '@/utils/fetchData';
+import { emitGameSelectionChanged } from '@/utils/gameSelectionEvents';
 import { syncToFirestore } from '@/utils/syncService';
 import { CardsProps, GameFormatted, Team, type ScoreVisibility } from '@/utils/types';
 import { addFavoriteTeam, translateWord } from '@/utils/utils';
@@ -335,6 +336,7 @@ export default function CardLarge({
 
     setGamesSelected(newSelection);
     saveCache('gameSelected', newSelection);
+    emitGameSelectionChanged();
     if (globalThis.window !== undefined) {
       globalThis.window.dispatchEvent(new Event('gamesSelectedUpdated'));
     }

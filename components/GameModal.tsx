@@ -16,6 +16,7 @@ import { Icon } from '@rneui/themed';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
+  Alert,
   Easing,
   Image,
   Linking,
@@ -740,8 +741,12 @@ export default function GameModal({
                     <TouchableOpacity
                       style={[styles.actionButton, { backgroundColor: buttonBackgroundColor }]}
                       onPress={() => {
-                        generateICSFile(data);
-                        onClose();
+                        void generateICSFile(data)
+                          .then(onClose)
+                          .catch((error: unknown) => {
+                            console.error('Failed to export match to ICS:', error);
+                            Alert.alert(translateWord('icsExportError'));
+                          });
                       }}
                     >
                       <Icon

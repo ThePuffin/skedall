@@ -10,7 +10,7 @@ The **GameModal** component displays a detailed game popup with team logos, reco
 - **Live score fetch** — polls `fetchLiveScores` for games within -15min to +5h of start
 - **Live status** — detects in-progress games and displays clock/period text
 - **Favorite toggle** — star buttons to add teams to favorites (respects `maxFavoritesNumber`). On compact screens, the star sits below the team name; both names use the same font size based on the longer name in the matchup, fill their team column's available width, and shrink as needed to stay within two lines. Wider screens keep the historical inline star placement and normal font size
-- **Action buttons** — game details (ESPN), standings (ESPN/PWHL), ICS download, map link
+- **Action buttons** — game details (ESPN), standings (ESPN/PWHL), single-game ICS download/share, map link
 - **Remove from favorites** — when `onRemoveFromFavorites` is passed (favorites modal), the
   "locate arena" button is **replaced** by a trash button labelled `removeFromFavorites`
   (translated in 11 languages) that removes the game from the bookmarks and closes the modal
@@ -170,7 +170,7 @@ it between the invisible `statusSpacer` and the `closeButton`.
 2. `displayData` resolves to live data if available, else the passed `data`
 3. Renders teams, logos, records, score/status, and action buttons
 4. Clicking star toggles favorite via `addFavoriteTeam`
-5. Action buttons open external links or download the ICS file
+5. Action buttons open external links or download/share the single-game ICS file
 6. With `onRemoveFromFavorites` (favorites modal), the trash button replaces the arena map
    button (non-live games) or is appended to the live/final action row, and removes the
    game from the bookmarks before closing the modal. `styles.actionsRow` uses

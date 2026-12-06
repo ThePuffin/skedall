@@ -7,6 +7,7 @@ import { ThemedView } from '@/components/ThemedView';
 import { maxTeamsNumber } from '@/constants/Constants';
 import { useAuth } from '@/context/AuthContext';
 import { useHorizontalScroll } from '@/context/HorizontalScrollContext';
+import { useNativeCalendarSyncSettings } from '@/hooks/useNativeCalendarSync';
 import { useThemeColor } from '@/hooks/useThemeColor';
 import {
   fetchDateRangeFromApi,
@@ -29,6 +30,7 @@ import {
   PanResponder,
   Pressable,
   ScrollView,
+  Alert,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -44,6 +46,7 @@ import Separator from '../../components/Separator';
 import TeamReorderSelector from '../../components/TeamReorderSelector';
 import { addDays, readableDate } from '../../utils/date';
 import { getNextHomeGameFilter, getPreviousHomeGameFilter } from '../../utils/homeGameFilter';
+import { emitGameSelectionChanged } from '../../utils/gameSelectionEvents';
 import { FilterGames, GameFormatted, Team } from '../../utils/types';
 import { getFilterAccordionLabel, translateFilterLabel, translateWord } from '../../utils/utils';
 const EXPO_PUBLIC_API_BASE_URL =
@@ -69,6 +72,15 @@ const isSameGame = (a: GameFormatted, b: GameFormatted) => {
 
 export default function Calendar() {
   const { user, firestoreReady } = useAuth();
+  const {
+    isSyncEnabled,
+    isSyncing,
+    isReady: isCalendarSyncReady,
+    isAvailable: isCalendarSyncAvailable,
+    errorMessage: calendarSyncError,
+    toggleCalendarSync,
+    downloadAllFavoritesIcs,
+  } = useNativeCalendarSyncSettings();
   const { isScrollingHorizontally } = useHorizontalScroll();
   const iconColor = useThemeColor({}, 'text');
   const backgroundColor = useThemeColor({ light: '#F0F0F0', dark: '#121212' }, 'background');
@@ -101,6 +113,7 @@ export default function Calendar() {
   const [tempTeams, setTempTeams] = useState<string[]>([]);
   const [hiddenTeams, setHiddenTeams] = useState<string[]>([]);
   const [gamesModalVisible, setGamesModalVisible] = useState(false);
+  const [calendarOptionsModalVisible, setCalendarOptionsModalVisible] = useState(false);
   const isRestoringSelectionRef = useRef(false);
   const isScrollingHorizontallyRef = useRef(isScrollingHorizontally);
   const abortControllerRef = useRef<AbortController | null>(null);
@@ -326,6 +339,7 @@ export default function Calendar() {
         isInternalChange.current = true;
         setGamesSelected(newGamesSelection);
         saveCache('gameSelected', newGamesSelection);
+        emitGameSelectionChanged();
         if (globalThis.window !== undefined && !isRestoringSelectionRef.current) {
           globalThis.window.dispatchEvent(new Event('gamesSelectedUpdated'));
         }
@@ -495,6 +509,7 @@ export default function Calendar() {
     });
     setGamesSelected(newGamesSelection);
     saveCache('gameSelected', newGamesSelection);
+    emitGameSelectionChanged();
     if (globalThis.window !== undefined) {
       globalThis.window.dispatchEvent(new Event('gamesSelectedUpdated'));
     }
@@ -531,6 +546,7 @@ export default function Calendar() {
 
       setGamesSelected(newSelection);
       saveCache('gameSelected', newSelection);
+      emitGameSelectionChanged();
       if (globalThis.window !== undefined) {
         globalThis.window.dispatchEvent(new Event('gamesSelectedUpdated'));
       }
@@ -562,6 +578,7 @@ export default function Calendar() {
 
       setGamesSelected(newSelection);
       saveCache('gameSelected', newSelection);
+      emitGameSelectionChanged();
       if (globalThis.window !== undefined) {
         globalThis.window.dispatchEvent(new Event('gamesSelectedUpdated'));
       }
@@ -596,6 +613,7 @@ export default function Calendar() {
     setGamesSelected(newSelection);
     setBulkSelectedGames([]);
     saveCache('gameSelected', newSelection);
+    emitGameSelectionChanged();
     if (globalThis.window !== undefined) {
       globalThis.window.dispatchEvent(new Event('gamesSelectedUpdated'));
     }
@@ -608,6 +626,7 @@ export default function Calendar() {
     setGamesSelected([]);
     setBulkSelectedGames([]);
     saveCache('gameSelected', []);
+    emitGameSelectionChanged();
     if (globalThis.window !== undefined) {
       globalThis.window.dispatchEvent(new Event('gamesSelectedUpdated'));
     }
@@ -622,6 +641,21 @@ export default function Calendar() {
     setGamesModalVisible(false);
     setBulkSelectedGames([]);
   }, []);
+
+  const openCalendarOptions = useCallback(() => {
+    closeGamesModal();
+    setCalendarOptionsModalVisible(true);
+  }, [closeGamesModal]);
+
+  const handleExportAllFavorites = useCallback(async () => {
+    setCalendarOptionsModalVisible(false);
+    try {
+      await downloadAllFavoritesIcs();
+    } catch (error: unknown) {
+      console.error('Failed to export bookmarked matches to ICS:', error);
+      Alert.alert(translateWord('icsExportError'));
+    }
+  }, [downloadAllFavoritesIcs]);
 
   useEffect(() => {
     const refreshData = () => {
@@ -1021,6 +1055,20 @@ export default function Calendar() {
             <View style={styles.favoriteModalDeleteActions}>
               <TouchableOpacity
                 accessibilityRole="button"
+                accessibilityLabel={translateWord('addToCalendar')}
+                disabled={gamesSelected.length === 0}
+                onPress={openCalendarOptions}
+                style={[
+                  styles.favoriteModalDeleteButton,
+                  { backgroundColor: '#3157A4' },
+                  gamesSelected.length === 0 && { opacity: 0.4 },
+                ]}
+              >
+                <Ionicons name="calendar" size={15} color="#fff" />
+                <Text style={styles.favoriteModalDeleteButtonText}>{translateWord('addToCalendar')}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                accessibilityRole="button"
                 accessibilityLabel={`${translateWord('deleteSelection')} (${bulkSelectedGames.length})`}
                 disabled={bulkSelectedGames.length === 0}
                 onPress={handleRemoveBulkSelection}
@@ -1083,6 +1131,88 @@ export default function Calendar() {
           </Pressable>
         </Pressable>
       </Modal>
+      <Modal
+        animationType="fade"
+        transparent
+        visible={calendarOptionsModalVisible}
+        onRequestClose={() => setCalendarOptionsModalVisible(false)}
+      >
+        <Pressable
+          style={styles.centeredView}
+          onPress={() => setCalendarOptionsModalVisible(false)}
+        >
+          <Pressable
+            style={[styles.modalView, styles.calendarOptionsModal, { backgroundColor: modalBackgroundColor }]}
+            onPress={(event) => event.stopPropagation()}
+          >
+            <View style={styles.calendarOptionsHeader}>
+              <Text style={[styles.modalText, { color: textColor, marginBottom: 0 }]}>
+                {translateWord('addToCalendar')}
+              </Text>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel={translateWord('cancel')}
+                onPress={() => setCalendarOptionsModalVisible(false)}
+              >
+                <Ionicons name="close" size={24} color={iconColor} />
+              </TouchableOpacity>
+            </View>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={translateWord('downloadAllICS')}
+              disabled={gamesSelected.length === 0}
+              onPress={() => void handleExportAllFavorites()}
+              style={[
+                styles.calendarExportButton,
+                gamesSelected.length === 0 && { opacity: 0.4 },
+              ]}
+            >
+              <Ionicons name="download-outline" size={20} color="#fff" />
+              <View style={styles.calendarExportText}>
+                <Text style={styles.calendarExportTitle}>{translateWord('downloadAllICS')}</Text>
+                <Text style={styles.calendarDuplicateWarning}>
+                  {translateWord('icsDuplicateWarning')}
+                </Text>
+              </View>
+            </TouchableOpacity>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={translateWord(
+                isSyncEnabled ? 'disableCalendarSync' : 'enableCalendarSync',
+              )}
+              disabled={!isCalendarSyncAvailable || !isCalendarSyncReady || isSyncing}
+              onPress={() => void toggleCalendarSync()}
+              style={[
+                styles.calendarSyncButton,
+                (!isCalendarSyncAvailable || !isCalendarSyncReady || isSyncing) && { opacity: 0.45 },
+              ]}
+            >
+              <Ionicons name="sync" size={20} color="#fff" />
+              <View style={styles.calendarExportText}>
+                <Text style={styles.calendarExportTitle}>
+                  {translateWord(isSyncEnabled ? 'disableCalendarSync' : 'enableCalendarSync')}
+                </Text>
+                <Text style={styles.calendarSyncButtonDescription}>
+                  {translateWord('syncBookmarkedMatches')}
+                </Text>
+              </View>
+            </TouchableOpacity>
+            {!isCalendarSyncAvailable && (
+              <Text style={[styles.calendarSyncDescription, { color: textColor }]}>
+                {translateWord('nativeCalendarUnavailable')}
+              </Text>
+            )}
+            {isSyncing && (
+              <Text style={[styles.calendarSyncDescription, { color: textColor }]}>
+                {translateWord('inProgress')}
+              </Text>
+            )}
+            {calendarSyncError && (
+              <Text style={styles.calendarSyncError}>{calendarSyncError}</Text>
+            )}
+          </Pressable>
+        </Pressable>
+      </Modal>
 
       <ActionButton ref={ActionButtonRef} scrollViewRef={scrollViewRef} />
     </ThemedView>
@@ -1119,6 +1249,65 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     textAlign: 'center',
     flexShrink: 1,
+  },
+  calendarOptionsModal: {
+    alignItems: 'stretch',
+    gap: 16,
+  },
+  calendarOptionsHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
+  calendarExportButton: {
+    width: '100%',
+    minHeight: 58,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    backgroundColor: '#3157A4',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  calendarExportText: {
+    flex: 1,
+    gap: 3,
+  },
+  calendarExportTitle: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  calendarDuplicateWarning: {
+    color: '#fff',
+    fontSize: 11,
+    opacity: 0.9,
+  },
+  calendarSyncButton: {
+    width: '100%',
+    minHeight: 58,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    backgroundColor: '#475569',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  calendarSyncButtonDescription: {
+    color: '#fff',
+    fontSize: 12,
+    opacity: 0.9,
+  },
+  calendarSyncDescription: {
+    fontSize: 12,
+    opacity: 0.8,
+  },
+  calendarSyncError: {
+    color: '#DB4437',
+    fontSize: 12,
   },
   modalView: {
     margin: 20,

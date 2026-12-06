@@ -2,6 +2,60 @@
 
 > **📚 Per-file documentation:** For detailed AI-readable documentation of each file, see the [`frontend/docs/`](./docs/) directory. Each file has a corresponding `.md` file explaining its purpose, features, state, functions, and data flow.
 
+## Added: Device calendar sync and bookmark ICS export
+
+Users can enable local calendar synchronization from the Connection tab. Bookmarked Agenda matches
+are reconciled into a dedicated `Skedall games` calendar using Expo Calendar, with AsyncStorage-backed
+calendar/event mappings, iOS 17 full-access permission handling, and Android local-calendar
+configuration. Bookmark additions/removals are delivered immediately; launch and foreground
+reconciliation is throttled to five minutes. Users can also share/export the existing single-game
+ICS action or all bookmarked games as one ICS file without enabling sync. The Agenda's
+"Add to my calendar" modal offers both export and the same automatic-sync button shown on the
+Connection page; it presents separate export and sync action buttons. The preferences modal and
+signed-in profile page also expose ICS export and native-sync controls through two separate action
+buttons — one to export all bookmarks to `.ics`, another to enable/disable automatic device-calendar
+sync — so the user can choose between the two distinct behaviors. Export buttons are disabled
+when no matches are bookmarked. The export warns that repeated `.ics` imports are not deduplicated
+consistently by calendar apps.
+
+The current backend does not provide a favorite-matches list endpoint. `gameSelected` bookmarks
+(local cache, mirrored through Firestore) are therefore the synchronization source of truth;
+individual bookmark records are refreshed from the existing `GET /games/:uniqueId` route. The
+frontend match model has no end-time field, so calendar and ICS events use a three-hour fallback
+duration.
+
+### Changes
+
+- **`frontend/utils/nativeCalendarService.ts`** and
+  **`frontend/hooks/useNativeCalendarSync.ts`** — implement native calendar creation, reconciliation,
+  permissions, lifecycle sync, and the settings provider.
+- **`frontend/utils/gameSelectionEvents.ts`**, **`frontend/components/CardLarge.tsx`**,
+  **`frontend/app/(tabs)/calendar.tsx`**, and **`frontend/app/(tabs)/_layout.tsx`** — notify the
+  app-wide service about bookmark changes on all platforms.
+- **`frontend/utils/icsExportService.ts`** — generates standards-compliant single-game and
+  all-favorites ICS exports with deterministic UIDs and RFC 5545 line folding.
+- **`frontend/utils/utils.tsx`**, **`frontend/components/GameModal.tsx`**, and
+  **`frontend/app/(tabs)/calendar.tsx`** — preserve existing ICS actions via shared service aliases;
+  add the Agenda's export/sync options modal and localized duplicate-import warning.
+- **`frontend/components/FavModal.tsx`** and **`frontend/app/(tabs)/connection.tsx`** — expose
+  selected-match ICS export and shared native-sync controls in the preferences modal and signed-in
+  profile page.
+- **`frontend/app.json`** — configure calendar usage descriptions and Android read/write permissions.
+- **`frontend/docs/`** — document sync behavior and platform setup.
+- **`frontend/utils/nativeCalendarService.test.ts`** and
+  **`frontend/utils/icsExportService.test.ts`** — cover native cleanup and ICS validity edge cases.
+
+## Added: Translated league labels (Olympic men/women)
+
+League chips and the refresh screen now display short translated league labels instead of the raw code. `OLYMPICS-MEN` and `OLYMPICS-WOMEN` are rendered as the commonly used abbreviation per language (e.g. French `JO H` / `JO F`, English `OG M` / `OG W`, Spanish `JJOO M` / `JJOO W`, etc.), so users no longer see `OLYMPICS-MEN` / `OLYMPICS-WOMEN` verbatim. Any other league keeps its previous display format (code with dashes replaced by spaces, uppercased), and an unsupported device language falls back to English.
+
+### Changes
+
+- **`frontend/utils/utils.tsx`** — `translateLeague(league)` now returns short per-language abbreviations for `OLYMPICS-MEN` / `OLYMPICS-WOMEN` (JO, OG, OS, JJOO, GO, 五輪, 올림픽, OS, JO, ОИ, 奥运 + gender initial); other leagues fall back to `code.replace('-', ' ').toUpperCase()`.
+- **`frontend/app/(tabs)/schedule.tsx`** — league `FilterSlider` now passes `data` with `label: translateLeague(l)` instead of the raw `availableLeagues` codes.
+- **`frontend/app/refresh.tsx`** — per-league refresh buttons now render `translateLeague(league)` instead of `league.replace('-', ' ').toUpperCase()`.
+- **`frontend/docs/utils.tsx.md`** — documents `translateLeague()`.
+
 ## Changed: Revealed scores persist across tab navigation for the session
 
 The shared revealed-game set now survives a card remount instead of being cleared
