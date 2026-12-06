@@ -4,6 +4,12 @@
 
 The **types** file defines all shared TypeScript interfaces used across the frontend application.
 
+## Shared Types
+
+### `ScoreVisibility`
+
+The score visibility preference: `show` (all scores), `hide` (no scores until revealed per card), or `hide-favorites` (show non-favorite scores and conceal favorite-team scores).
+
 ## Interfaces
 
 ### `GameFormatted`

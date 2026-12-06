@@ -1,4 +1,4 @@
-import ScoreToggle from '@/components/ScoreToggle';
+import ScoreToggle, { isScoreVisibility } from '@/components/ScoreToggle';
 import Selector from '@/components/Selector';
 import TeamReorderSelector from '@/components/TeamReorderSelector';
 import { LeaguesEnum } from '@/constants/Leagues';
@@ -14,7 +14,7 @@ import {
   saveCache,
 } from '@/utils/fetchData';
 import { syncToFirestore } from '@/utils/syncService';
-import { Team } from '@/utils/types';
+import { Team, type ScoreVisibility } from '@/utils/types';
 import { translateWord } from '@/utils/utils';
 import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
@@ -55,7 +55,7 @@ const FavModal = ({
     const cached = getCache<string[]>('allLeagues');
     return cached && cached.length > 0 ? cached : Object.values(LeaguesEnum);
   });
-  const [showScores, setShowScores] = useState(false);
+  const [scoreVisibility, setScoreVisibility] = useState<ScoreVisibility>('hide');
   const hasFavorites = favoriteTeams.length > 0;
   const [isLeagueSelectorOpen, setIsLeagueSelectorOpen] = useState(false);
   const [forceOpenTeamSelector, setForceOpenTeamSelector] = useState(false);
@@ -71,8 +71,14 @@ const FavModal = ({
       setLocalFavorites(currentFavorites);
       setForceOpenTeamSelector(false);
 
-      const cachedShowScores = getCache<boolean>('showScores');
-      setShowScores(cachedShowScores ?? false);
+      const cachedScoreVisibility = getCache<unknown>('scoreVisibility');
+      setScoreVisibility(
+        isScoreVisibility(cachedScoreVisibility)
+          ? cachedScoreVisibility
+          : getCache<boolean>('showScores')
+            ? 'show'
+            : 'hide',
+      );
 
       fetchLeagues((leagues: string[]) => {
         const filtered = leagues.filter((l) => l !== 'ALL');
@@ -175,14 +181,16 @@ const FavModal = ({
     );
     onSave(filteredFavorites);
     saveCache('leaguesSelected', localLeagues);
-    saveCache('showScores', showScores);
+    saveCache('scoreVisibility', scoreVisibility);
+    saveCache('showScores', scoreVisibility !== 'hide');
 
     if (user) {
       // Debounced replication to Firestore; errors are handled gracefully inside syncService
       syncToFirestore(user.uid, {
         favoriteTeams: filteredFavorites,
         leaguesSelected: localLeagues,
-        showScores: showScores,
+        scoreVisibility,
+        showScores: scoreVisibility !== 'hide',
       });
     }
 
@@ -301,7 +309,11 @@ const FavModal = ({
                   }}
                 >
                   <Text style={{ marginRight: 10, color: textColor }}>{translateWord('scoreView')} :</Text>
-                  <ScoreToggle value={showScores} onValueChange={setShowScores} />
+                  <ScoreToggle
+                    value={scoreVisibility}
+                    onValueChange={setScoreVisibility}
+                    includeFavoriteMode
+                  />
                 </View>
               </>
             )}

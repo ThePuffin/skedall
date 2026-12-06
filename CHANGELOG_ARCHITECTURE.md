@@ -2,6 +2,33 @@
 
 > **📚 Per-file documentation:** For detailed AI-readable documentation of each file, see the [`frontend/docs/`](./docs/) directory. Each file has a corresponding `.md` file explaining its purpose, features, state, functions, and data flow.
 
+## Added: Favorite-only score hiding on the index
+
+The index score selector now offers three modes: show every score, hide every score
+until its card's eye button is pressed, or show non-favorite scores while keeping
+favorite-team scores hidden until revealed. The favorite-only mode applies to
+in-progress games as well as past games. The same three choices are available in
+the favorites modal, and the preference is persisted locally and synchronized to
+Firestore. Existing binary score toggle consumers remain supported.
+
+### Changes
+
+- **`frontend/app/(tabs)/index.tsx`** — adds the three score visibility choices and
+  persists and forwards the selected mode through each game accordion.
+- **`frontend/components/ScoreToggle.tsx`** and **`frontend/components/FavModal.tsx`**
+  — expose the same three modes in the favorites modal while retaining binary-toggle compatibility.
+- **`frontend/components/Accordion.tsx`** and **`frontend/components/CardLarge.tsx`**
+  — support hiding a favorite game's score until explicitly revealed.
+- **`frontend/utils/types.tsx`** and **`frontend/utils/syncService.ts`** — define,
+  persist, and synchronize the score visibility preference with legacy boolean fallback.
+- **`frontend/utils/scoreVisibility.ts`** — applies the favorite-only concealment rule
+  only to games that actually involve a favorite team, with tests for live and past games.
+- **`frontend/docs/index.tsx.md`**, **`frontend/docs/components/Accordion.tsx.md`**,
+  **`frontend/docs/components/CardLarge.tsx.md`**, **`frontend/docs/components/FavModal.tsx.md`**,
+  **`frontend/docs/components/ScoreToggle.tsx.md`**, **`frontend/docs/syncService.ts.md`**,
+  **`frontend/docs/types.tsx.md`**, and **`frontend/docs/scoreVisibility.ts.md`** —
+  document the new behavior.
+
 ## Fixed: Instant search filtering in Selector and Olympic deduplication
 
 When searching in the `Selector` modal, filtering previously waited 700ms for a debounce timer before updating the list, causing the entire unfiltered list (showing unrelated teams) to remain visible while typing. The search now applies exact substring matches immediately on every keystroke, while the 350ms debounce is reserved exclusively for the heavier fuzzy search fallback when no exact matches exist. Additionally, `fetchTeams()` deduplicates merged regular and Olympic entries by `uniqueId` to prevent duplicate team cache entries.

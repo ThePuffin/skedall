@@ -8,9 +8,9 @@ The **FavModal** component is a modal dialog that lets users manage their favori
 
 - **Favorite team management** — reorderable team selector with max limit
 - **League selection** — multi-select league filter via `Selector`
-- **Score toggle** — enables/disables score display via `ScoreToggle`
+- **Score visibility** — configures show all, hide all, or hide only favorite-team scores via `ScoreToggle`
 - **Firestore sync** — saves preferences to the user's Firestore document when logged in
-- **Cache persistence** — reads/writes `favoriteTeams`, `leaguesSelected`, `showScores`, `allLeagues` to cache
+- **Cache persistence** — reads/writes `favoriteTeams`, `leaguesSelected`, `scoreVisibility`, legacy `showScores`, and `allLeagues` to cache
 - **Sign-in prompt** — shows a sign-in button when not authenticated
 - **Event dispatch** — fires `favoritesUpdated`, `leaguesUpdated`, and `scoresUpdated` after save
 - **Forced selection** — opens the team selector if the user tries to save with no favorites
@@ -32,7 +32,7 @@ The **FavModal** component is a modal dialog that lets users manage their favori
 | `localFavorites`        | `string[]` | Local editing copy of favorite teams                |
 | `localLeagues`          | `string[]` | Selected league IDs (from cache or default all)     |
 | `allLeagues`            | `string[]` | All available leagues (fetched from API)            |
-| `showScores`            | `boolean`  | Whether scores should be displayed                  |
+| `scoreVisibility`       | `ScoreVisibility` | `show`, `hide`, or `hide-favorites`             |
 | `isLeagueSelectorOpen`  | `boolean`  | Whether the league selector dropdown is open        |
 | `forceOpenTeamSelector` | `boolean`  | Forces the first team selector to open (save guard) |
 | `allTeams`              | `Team[]`   | Full team catalog (`fetchTeams()`, 24 h-cached)      |
@@ -53,7 +53,7 @@ The **FavModal** component is a modal dialog that lets users manage their favori
 
 ### `handleSave()`
 
-Validates selection (forces team selector open if empty), filters favorites to only those whose league — derived via `getTeamLeagueFromId(team)` — is in the selected leagues, calls `onSave`, persists `leaguesSelected` and `showScores` to cache, syncs to Firestore if logged in, dispatches update events, and closes the modal. Using `getTeamLeagueFromId` (instead of `team.split('-')[0]`) keeps Olympic sport-specific ids (`OLYMPICS-HOCKEY/BASKETBALL-M/W-PAYS`) mapped to their `OLYMPICS-MEN` / `OLYMPICS-WOMEN` chip so they are not silently dropped on save.
+Validates selection (forces team selector open if empty), filters favorites to only those whose league — derived via `getTeamLeagueFromId(team)` — is in the selected leagues, calls `onSave`, persists `leaguesSelected`, `scoreVisibility`, and the legacy `showScores` boolean to cache, syncs to Firestore if logged in, dispatches update events, and closes the modal. The score mode supports showing all scores, hiding all scores, or showing only non-favorite scores. Using `getTeamLeagueFromId` (instead of `team.split('-')[0]`) keeps Olympic sport-specific ids (`OLYMPICS-HOCKEY/BASKETBALL-M/W-PAYS`) mapped to their `OLYMPICS-MEN` / `OLYMPICS-WOMEN` chip so they are not silently dropped on save.
 
 ### `handleSelectorOpen()` / `handleSelectorClose()`
 
@@ -61,7 +61,7 @@ Toggle the league selector dropdown open state so the team selectors can hide wh
 
 ## Data Flow
 
-1. Modal opens → reads `favoriteTeams`, `showScores`, `leaguesSelected`, `allLeagues` from cache; fetches fresh league list from API, plus the full team catalog and the selectable-teams list (both 24 h-cached)
+1. Modal opens → reads `favoriteTeams`, `scoreVisibility` (falling back to legacy `showScores`), `leaguesSelected`, and `allLeagues` from cache; fetches fresh league list from API, plus the full team catalog and the selectable-teams list (both 24 h-cached)
 2. User edits favorites, leagues, and score toggle
 3. On save → filters to allowed leagues, persists to cache, syncs to Firestore (if user), dispatches events, closes
 4. Backdrop/hardware-back closes only when the user already has favorites (`hasFavorites`)

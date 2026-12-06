@@ -5,8 +5,9 @@ import { useAuth } from '@/context/AuthContext';
 import { getGamesStatus, isGameAwaitingFinalization } from '@/utils/date';
 import { getCache, saveCache } from '@/utils/fetchData';
 import { syncToFirestore } from '@/utils/syncService';
-import { CardsProps, GameFormatted, Team } from '@/utils/types';
+import { CardsProps, GameFormatted, Team, type ScoreVisibility } from '@/utils/types';
 import { addFavoriteTeam, translateWord } from '@/utils/utils';
+import { shouldHideFavoriteGameScore } from '@/utils/scoreVisibility';
 import { Card } from '@rneui/base';
 import { Icon } from '@rneui/themed';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -22,6 +23,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import GameModal from './GameModal';
+import { isScoreVisibility } from './ScoreToggle';
 
 /**
  * Games duplicated across accordions (FAVORITES + league group) render two
@@ -86,6 +88,7 @@ export default function CardLarge({
   data,
   showDate = false,
   showScores: propShowScores,
+  hideFavoriteScores,
   forceShowScores = false,
   onSelection,
   onRemoveFromFavorites,
@@ -98,7 +101,7 @@ export default function CardLarge({
   showTime = false,
   delay = 0,
   homeGameVisibility = 'all',
-}: Readonly<CardsProps & { showTime?: boolean; showScores?: boolean; delay?: number }>) {
+}: Readonly<CardsProps & { showTime?: boolean; showScores?: boolean; hideFavoriteScores?: boolean; delay?: number }>) {
   const { user } = useAuth();
   let { homeTeamShort, awayTeamShort } = data;
   const {
@@ -149,8 +152,13 @@ export default function CardLarge({
     const cached = getCache<Team[]>('teamsSelected') || [];
     return cached.map((t) => t.uniqueId);
   });
+  const [cachedScoreVisibility, setCachedScoreVisibility] = useState<ScoreVisibility | null>(() => {
+    const cached = getCache<unknown>('scoreVisibility');
+    return isScoreVisibility(cached) ? cached : null;
+  });
   const [showScores, setShowScores] = useState<boolean>(() => {
     if (propShowScores !== undefined) return propShowScores;
+    if (cachedScoreVisibility !== null) return cachedScoreVisibility !== 'hide';
     const cached = getCache<boolean>('showScores');
     return cached ?? true;
   });
@@ -165,7 +173,12 @@ export default function CardLarge({
     if (propShowScores !== undefined) return;
 
     const updateScores = () => {
-      setShowScores(getCache<boolean>('showScores') ?? true);
+      const cached = getCache<unknown>('scoreVisibility');
+      const visibility = isScoreVisibility(cached) ? cached : null;
+      setCachedScoreVisibility(visibility);
+      setShowScores(
+        visibility !== null ? visibility !== 'hide' : getCache<boolean>('showScores') ?? true,
+      );
     };
     if (globalThis.window !== undefined) {
       globalThis.window.addEventListener('scoresUpdated', updateScores);
@@ -175,6 +188,10 @@ export default function CardLarge({
 
   const [modalVisible, setModalVisible] = useState(false);
   const gameKey = getGameKey(data);
+  const scoreRevealPolicyRef = useRef<{
+    gameKey: string;
+    policy: 'show' | 'hide' | 'hide-favorites';
+  } | null>(null);
   const [scoreRevealed, setScoreRevealed] = useState(
     () => revealedGameKeys.has(gameKey),
   );
@@ -256,6 +273,11 @@ export default function CardLarge({
   }, [hasBeenSeen, animateEntry, fadeAnim, scaleAnim, translateYAnim, delay]);
 
   const isFavorite = favoriteTeams.includes(homeTeamId) || favoriteTeams.includes(awayTeamId);
+  const effectiveHideFavoriteScores =
+    hideFavoriteScores ??
+    (propShowScores === undefined && cachedScoreVisibility !== null
+      ? cachedScoreVisibility === 'hide-favorites'
+      : undefined);
   const isOneTeamInSelection = teamsSelectedIds.includes(homeTeamId) || teamsSelectedIds.includes(awayTeamId);
 
   // Details mode: the card lives inside the favorites (bookmarks) modal. Tapping
@@ -376,13 +398,24 @@ export default function CardLarge({
   }, [gameKey]);
 
   useEffect(() => {
-    if (!showScores) {
+    const policy = !showScores
+      ? 'hide'
+      : effectiveHideFavoriteScores && isFavorite
+        ? 'hide-favorites'
+        : 'show';
+    const previousPolicy = scoreRevealPolicyRef.current;
+    const enteredHiddenPolicy =
+      policy !== 'show' &&
+      (previousPolicy?.gameKey !== gameKey || previousPolicy.policy !== policy);
+
+    if (enteredHiddenPolicy) {
       revealedGameKeys.delete(gameKey);
       setScoreRevealed(false);
     } else if (revealedGameKeys.has(gameKey)) {
       setScoreRevealed(true);
     }
-  }, [showScores, gameKey]);
+    scoreRevealPolicyRef.current = { gameKey, policy };
+  }, [showScores, effectiveHideFavoriteScores, isFavorite, gameKey]);
 
   const hasScore = homeTeamScore != null && awayTeamScore != null;
   const status = getGamesStatus(data);
@@ -401,6 +434,12 @@ export default function CardLarge({
         !gameStatus.toUpperCase().includes('ENDED')) ||
       (hasScore && isToday && status !== GameStatus.FINAL && status !== GameStatus.FINISHED)) &&
     diffHours < 5;
+  const shouldHideFavoriteScores = shouldHideFavoriteGameScore({
+    showScores,
+    isFavorite,
+    isLive,
+    hideFavoriteScores: effectiveHideFavoriteScores,
+  });
 
   useEffect(() => {
     if (isLive) {
@@ -640,7 +679,7 @@ export default function CardLarge({
   const stadiumSearch = arenaName.replace(/\s+/g, '+') + ',' + placeName.replace(/\s+/g, '+');
 
   const shouldShowReveal =
-    hasScore && !forceShowScores && (!showScores || (showScores && isFavorite && !isLive)) && !scoreRevealed;
+    hasScore && !forceShowScores && (!showScores || shouldHideFavoriteScores) && !scoreRevealed;
 
   const centerScoreVs = (
     <View style={{ height: 80, justifyContent: 'center', alignItems: 'center' }}>
@@ -648,7 +687,7 @@ export default function CardLarge({
           <TouchableOpacity
             style={styles.revealButton}
             onPress={(e) => {
-              e.stopPropagation();
+              e.stopPropagation?.();
               revealScore();
             }}
           >
@@ -984,7 +1023,7 @@ export default function CardLarge({
                       darkColor="#94a3b8"
                       style={[styles.recordText, verticalMode && { marginLeft: 10, marginTop: 0, height: 'auto' }]}
                     >
-                      {(forceShowScores || (showScores && !isFavorite) || scoreRevealed ? awayTeamRecord : '\u00A0') ||
+                      {(forceShowScores || (showScores && !shouldHideFavoriteScores) || scoreRevealed ? awayTeamRecord : '\u00A0') ||
                         '\u00A0'}
                     </ThemedText>
                   )}
@@ -1066,7 +1105,7 @@ export default function CardLarge({
                       darkColor="#94a3b8"
                       style={[styles.recordText, verticalMode && { marginLeft: 10, marginTop: 0, height: 'auto' }]}
                     >
-                      {(forceShowScores || (showScores && !isFavorite) || scoreRevealed ? homeTeamRecord : '\u00A0') ||
+                      {(forceShowScores || (showScores && !shouldHideFavoriteScores) || scoreRevealed ? homeTeamRecord : '\u00A0') ||
                         '\u00A0'}
                     </ThemedText>
                   )}

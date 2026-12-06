@@ -3,7 +3,7 @@ import FilterAccordion, { ACCORDION_MAX_WIDTH } from '@/components/FilterAccordi
 import FilterSlider from '@/components/FilterSlider';
 import NoResults from '@/components/NoResults';
 import PageHeader from '@/components/PageHeader';
-import ScoreToggle from '@/components/ScoreToggle';
+import ScoreToggle, { isScoreVisibility } from '@/components/ScoreToggle';
 import Separator from '@/components/Separator';
 import SliderDatePicker from '@/components/SliderDatePicker';
 import TeamFilter from '@/components/TeamFilter';
@@ -36,7 +36,8 @@ import {
   saveCache,
   teamsMatchSelection,
 } from '../../utils/fetchData';
-import { GameFormatted, LeagueDayGroup, Team } from '../../utils/types';
+import { GameFormatted, LeagueDayGroup, Team, type ScoreVisibility } from '../../utils/types';
+import { syncToFirestore } from '../../utils/syncService';
 import { getFilterAccordionLabel, translateFilterLabel, translateWord } from '../../utils/utils';
 
 const formatDateLocal = (date: Date) => {
@@ -130,7 +131,7 @@ const pruneOldGamesCache = (cache: { [key: string]: GameFormatted[] }) => {
 
 const GameofTheDayContent = () => {
   const { width } = useWindowDimensions();
-  const { firestoreReady } = useAuth();
+  const { firestoreReady, user } = useAuth();
   const router = useRouter();
   const { date: dateParam } = useLocalSearchParams<{ date: string }>();
   const { isScrollingHorizontally } = useHorizontalScroll();
@@ -157,7 +158,13 @@ const GameofTheDayContent = () => {
   const [favoriteTeams, setFavoriteTeams] = useState<string[]>(() => getCache<string[]>('favoriteTeams') || []);
   // Add state for the filter slider
   const [activeFilter, setActiveFilter] = useState<string>('ALL');
-  const [showScores, setShowScores] = useState<boolean>(false);
+  const [scoreVisibility, setScoreVisibility] = useState<ScoreVisibility>(() => {
+    const cached = getCache<unknown>('scoreVisibility');
+    if (isScoreVisibility(cached)) return cached;
+    return getCache<boolean>('showScores') ? 'show' : 'hide';
+  });
+  const showScores = scoreVisibility !== 'hide';
+  const hideFavoriteScores = scoreVisibility === 'hide-favorites';
   const [dateAccordionExpanded, setDateAccordionExpanded] = useState<boolean>(true);
   // On medium screens only the date filter is open by default; on large screens everything starts open
   const [leagueAccordionExpanded, setLeagueAccordionExpanded] = useState<boolean>(width >= ACCORDION_MAX_WIDTH);
@@ -369,8 +376,10 @@ const GameofTheDayContent = () => {
 
   useEffect(() => {
     const updateScores = () => {
-      const cached = getCache<boolean>('showScores');
-      setShowScores(cached ?? false);
+      const cached = getCache<unknown>('scoreVisibility');
+      setScoreVisibility(
+        isScoreVisibility(cached) ? cached : getCache<boolean>('showScores') ? 'show' : 'hide',
+      );
     };
     updateScores();
     if (globalThis.window !== undefined) {
@@ -881,9 +890,14 @@ const handleDateAccordionExpanded = useCallback((expanded: boolean) => {
     }
   }, [activeFilter, hasFavorites, isLoading, userLeagues]);
 
-  const handleScoreToggle = useCallback((value: boolean) => {
-    setShowScores(value);
-  }, []);
+  const handleScoreToggle = useCallback((value: ScoreVisibility) => {
+    setScoreVisibility(value);
+    saveCache('scoreVisibility', value);
+    saveCache('showScores', value !== 'hide');
+    if (user) {
+      syncToFirestore(user.uid, { scoreVisibility: value, showScores: value !== 'hide' });
+    }
+  }, [user]);
 
   const teamsOfTheDay = useMemo(() => {
     const teamsMap = new Map<string, Team>();
@@ -946,8 +960,18 @@ const handleDateAccordionExpanded = useCallback((expanded: boolean) => {
   }, [teamSelectedId, teamsOfTheDay, activeFilter, leagueAccordionExpanded]);
 
   const displayScoreToggle = useCallback(() => {
-    return <PageHeader rightElement={<ScoreToggle value={showScores} onValueChange={handleScoreToggle} />} />;
-  }, [showScores, handleScoreToggle]);
+    return (
+      <PageHeader
+        rightElement={
+          <ScoreToggle
+            value={scoreVisibility}
+            onValueChange={handleScoreToggle}
+            includeFavoriteMode
+          />
+        }
+      />
+    );
+  }, [scoreVisibility, handleScoreToggle]);
 
   const displayFilters = useCallback(() => {
     const handleTeamFilterChange = (val: string) => {
@@ -1112,6 +1136,7 @@ const handleDateAccordionExpanded = useCallback((expanded: boolean) => {
               disableToggle={false}
               gamesSelected={gamesSelected}
               showScores={showScores}
+              hideFavoriteScores={hideFavoriteScores}
             />
           </div>
         ))}
@@ -1124,6 +1149,7 @@ const handleDateAccordionExpanded = useCallback((expanded: boolean) => {
     visibleGroupCount,
     gamesSelected,
     showScores,
+    hideFavoriteScores,
     isLoading,
     activeFilter,
     teamSelectedId,

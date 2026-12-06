@@ -10,7 +10,10 @@ The **CardLarge** component displays a single game as a card with team logos, sc
 - **Score display** — shows scores with reveal button for hidden scores; the per-card
   "revealed" state is shared module-wide (`revealedGameKeys` set + `scoreRevealed`
   window event, same pattern as `scoresUpdated`), so revealing a score on one card
-  also reveals it on its duplicate (FAVORITES + league accordions on past days)
+  also reveals it on its duplicate (FAVORITES + league accordions on past days).
+  `hideFavoriteScores` can hide favorite-team scores (including live scores) while
+  leaving other scores visible; changing to a mode that hides a card resets its reveal.
+  Cards without an explicit score prop also read the persisted `scoreVisibility` preference.
 - **Live badge** — pulsing red dot for live games
 - **Game status** — displays period, clock, final, postponed, etc.
 - **Favorite stars** — add/remove favorite teams
@@ -45,6 +48,7 @@ The **CardLarge** component displays a single game as a card with team logos, sc
 | `data`                  | `GameFormatted`         | —       | Game data                                               |
 | `showDate`              | `boolean`               | `false` | Show date in time text                                  |
 | `showScores`            | `boolean`               | —       | Show scores (overrides cache)                           |
+| `hideFavoriteScores`    | `boolean`               | `false` | Hide favorite-team scores while showing other scores   |
 | `forceShowScores`       | `boolean`               | `false` | Always show scores                                      |
 | `onSelection`           | `(game) => void`        | —       | Selection callback                                      |
 | `onRemoveFromFavorites` | `(game) => void`        | —       | Favorites mode: card press opens details, removal button |
@@ -68,7 +72,9 @@ back to teams + `startTimeUTC`), then sets the local `scoreRevealed` state. Ever
 card listens for the event and initializes from the set, so duplicates of the same
 game stay in sync. Called by the eye reveal button, the live-score link, the card
 press handler and the details opener. Toggling scores off clears the game's entry
-from the set.
+from the set. Entering either hidden mode clears the game's previous reveal once;
+the reveal remains active while the card stays in that mode, until another hidden
+mode is selected.
 
 ### `internalHandleSelection()`
 

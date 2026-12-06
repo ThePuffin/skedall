@@ -17,7 +17,7 @@ The **syncService** module provides centralized data synchronization between loc
 
 | Constant               | Value            | Description                                                 |
 | ---------------------- | ---------------- | ----------------------------------------------------------- |
-| `SYNC_KEYS`            | Array of 11 keys | All user-preference keys synced between local and Firestore |
+| `SYNC_KEYS`            | Array of 12 keys | All user-preference keys synced between local and Firestore |
 | `DEFAULT_DEBOUNCE_MS`  | `800`            | Debounce delay for Firestore writes                         |
 | `FIRESTORE_TIMEOUT_MS` | `10000`          | Timeout for Firestore operations                            |
 
@@ -27,6 +27,7 @@ The **syncService** module provides centralized data synchronization between loc
 interface SyncData {
   favoriteTeams?: string[];
   leaguesSelected?: string[];
+  scoreVisibility?: 'hide' | 'hide-favorites' | 'show';
   showScores?: boolean;
   showPreviousScores?: boolean;
   gameSelected?: unknown[];
@@ -57,11 +58,11 @@ Wraps a Firestore operation with a timeout guard using `Promise.race`. Throws if
 
 ### `readLocalData(): SyncData`
 
-Reads all user-preference data from localStorage/cache. Used for guest mode and pushing local data to Firestore on login.
+Reads all user-preference data from localStorage/cache. Used for guest mode and pushing local data to Firestore on login. The `scoreVisibility` mode falls back to the legacy `showScores` boolean for existing users.
 
 ### `applyFirestoreDataToLocal(data: SyncData): void`
 
-Overwrites localStorage with Firestore data. Used when Firestore has data and takes priority over local cache.
+Overwrites localStorage with Firestore data. Used when Firestore has data and takes priority over local cache. If the document only has the legacy `showScores` boolean, it is converted to `show` or `hide`.
 
 ### `hasFirestoreData(data: SyncData): boolean`
 

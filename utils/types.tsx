@@ -1,6 +1,8 @@
 import { HomeGameFilter } from '@/components/HomeGameToggle';
 import { ButtonProps } from '@rneui/themed';
 
+export type ScoreVisibility = 'hide' | 'hide-favorites' | 'show';
+
 export interface GameFormatted {
   _id?: string;
   uniqueId: string;
