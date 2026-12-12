@@ -49,6 +49,7 @@ import { getNextHomeGameFilter, getPreviousHomeGameFilter } from '../../utils/ho
 import { emitGameSelectionChanged } from '../../utils/gameSelectionEvents';
 import { FilterGames, GameFormatted, Team } from '../../utils/types';
 import { getFilterAccordionLabel, translateFilterLabel, translateWord } from '../../utils/utils';
+import { getClosestCalendarGameId } from '@/utils/calendarScrollTarget';
 const EXPO_PUBLIC_API_BASE_URL =
   process.env.EXPO_PUBLIC_API_BASE_URL ?? 'https://sportschedule2025backend.onrender.com';
 
@@ -118,7 +119,7 @@ export default function Calendar() {
   const isScrollingHorizontallyRef = useRef(isScrollingHorizontally);
   const abortControllerRef = useRef<AbortController | null>(null);
   const [isTeamAccordionOpen, setIsTeamAccordionOpen] = useState(true);
-  const [isDateAccordionOpen, setIsDateAccordionOpen] = useState(false);
+  const [isDateAccordionOpen, setIsDateAccordionOpen] = useState(width >= ACCORDION_MAX_WIDTH);
   const [datepickerOpen, setDatepickerOpen] = useState(false);
 
   useEffect(() => {
@@ -302,6 +303,11 @@ export default function Calendar() {
     }
     return prefix;
   }, [dateRange, isDateAccordionOpen]);
+
+  const scrollTargetId = useMemo(() => {
+    const allGames = Object.values(games).flat();
+    return getClosestCalendarGameId(allGames);
+  }, [games]);
 
   const storeTeamsSelected = useCallback(
     async (teamsSelectedIds: string[], teamsList?: Team[], syncToDB: boolean = true) => {
@@ -758,6 +764,20 @@ export default function Calendar() {
     void initializeDateRangeRef.current();
     getStoredTeamsRef.current();
   }, [firestoreReady]);
+
+  useEffect(() => {
+    const selectionChangePending = false;
+    const shouldAutoScroll = scrollTargetId;
+    if (shouldAutoScroll && scrollTargetId) {
+      const timer = setTimeout(() => {
+        const el = document.getElementById(`game-${scrollTargetId}`);
+        if (el && typeof el.scrollIntoView === 'function') {
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }, 800);
+      return () => clearTimeout(timer);
+    }
+  }, [scrollTargetId]);
 
   useFocusEffect(
     useCallback(() => {

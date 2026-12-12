@@ -155,6 +155,13 @@ Only horizontal swipes are captured (ignores vertical scroll) via `onMoveShouldS
 
 ## Key Memoized Values
 
+### `scrollTargetId`
+
+Returns the `uniqueId` of the game closest to the current date. Uses `getClosestCalendarGameId` to find:
+- The upcoming game with the earliest start time at or after now
+- Falls back to the most recent past game if no upcoming game exists
+- Returns `null` if no valid games are available
+
 ### `filteredTeamsSelected`
 
 Teams selected that are in the user's allowed leagues.
@@ -180,7 +187,8 @@ teams.
 2. Fetches all teams from API, plus the selectable-teams list used to restrict the picker
 3. Fetches games for selected teams within the date range
 4. Displays accordions per date, filtered by hidden teams and home/away visibility
-5. Game cards read the shared score visibility preference; hidden scores remain concealed until the card's eye button is pressed, and a revealed game's state is restored across tab navigation for the current session
+5. **Auto-scroll to nearest date**: After games are loaded, automatically scrolls the `ScrollView` to the game whose date is closest to the current date (preferring upcoming games, falling back to past games)
+6. Game cards read the shared score visibility preference; hidden scores remain concealed until the card's eye button is pressed, and a revealed game's state is restored across tab navigation for the current session
 6. Team changes, date changes, and game selections sync to Firestore. Bookmark changes also notify
    native calendar sync immediately when it is enabled.
 
