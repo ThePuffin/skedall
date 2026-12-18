@@ -49,6 +49,9 @@ The **Calendar** tab (also called "Agenda") displays games for multiple selected
 | `isTeamAccordionOpen` | `boolean`                | Team filter accordion state. Defaults to `true` (open on every screen size) |
 | `isDateAccordionOpen` | `boolean`                | Date range accordion state. Defaults to `true` (open on every screen size) |
 | `datepickerOpen`      | `boolean`                | Whether the calendar datepicker modal is open |
+| `focusCount`          | `number`                 | Incremented by `useFocusEffect` each time the tab gains focus to re-trigger auto-scroll |
+| `isLoading`           | `boolean`                | Whether a `GET /games/filter` request is currently in flight |
+| `stickyHeaderHeight`  | `number`                 | Measured pixel height of the sticky filter header passed to `Accordion` for mobile scroll offset |
 
 ## Key Functions
 
@@ -155,12 +158,16 @@ Only horizontal swipes are captured (ignores vertical scroll) via `onMoveShouldS
 
 ## Key Memoized Values
 
+### `visibleGamesByDate`
+
+Sorted list of `{ date, gamesForDate }` entries within `dateRange` whose games are active (`isActive !== false`), match `filteredTeamsSelected`, and are not excluded by `hiddenTeams`. Shared by `displayAccordions()` and `scrollTargetId` so auto-scroll only targets rendered cards.
+
 ### `scrollTargetId`
 
-Returns the `uniqueId` of the game closest to the current date. Uses `getClosestCalendarGameId` to find:
+Returns the `uniqueId` of the closest visible game to the current date, filtering `visibleGamesByDate` by `homeGameVisibility` before calling `getClosestCalendarGameId`:
 - The upcoming game with the earliest start time at or after now
 - Falls back to the most recent past game if no upcoming game exists
-- Returns `null` if no valid games are available
+- Returns `null` if no valid visible games are available
 
 ### `filteredTeamsSelected`
 
@@ -187,7 +194,7 @@ teams.
 2. Fetches all teams from API, plus the selectable-teams list used to restrict the picker
 3. Fetches games for selected teams within the date range
 4. Displays accordions per date, filtered by hidden teams and home/away visibility
-5. **Auto-scroll to nearest date**: After games are loaded, automatically scrolls the `ScrollView` to the game whose date is closest to the current date (preferring upcoming games, falling back to past games)
+5. **Auto-scroll to nearest date**: After `isLoading` becomes `false` and whenever `scrollTargetId` changes or the tab gains focus (`focusCount`), waits for the target card to have non-zero layout dimensions (retrying briefly if the tab or layout is still settling) and scrolls it into view below the measured `stickyHeaderHeight` (`filtersHeaderHeight` on `Accordion`)
 6. Game cards read the shared score visibility preference; hidden scores remain concealed until the card's eye button is pressed, and a revealed game's state is restored across tab navigation for the current session
 6. Team changes, date changes, and game selections sync to Firestore. Bookmark changes also notify
    native calendar sync immediately when it is enabled.

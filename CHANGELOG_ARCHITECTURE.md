@@ -2,6 +2,25 @@
 
 > **📚 Per-file documentation:** For detailed AI-readable documentation of each file, see the [`frontend/docs/`](./docs/) directory. Each file has a corresponding `.md` file explaining its purpose, features, state, functions, and data flow.
 
+## Fixed: Calendar auto-scroll to the nearest game on focus and mobile layout
+
+Arriving on the Calendar tab (especially in mobile layout) could stay at the top or scroll behind
+the sticky filter header for four reasons: `useFocusEffect` unconditionally reset `ScrollView` to
+`y: 0` while the auto-scroll effect never re-ran on tab focus, `scrollTargetId` was computed from
+unfiltered `games` instead of currently visible games, `getGamesFromApi()` did not gate auto-scroll
+on request completion, and `<Accordion>` did not receive the sticky header height for mobile
+`scrollMarginTop`.
+
+### Changes
+
+- **`frontend/app/(tabs)/calendar.tsx`** — replaced the focus scroll-to-top reset with a
+  `focusCount` counter, tracked `isLoading` with a request sequence guard in `getGamesFromApi()`,
+  shared `visibleGamesByDate` between `displayAccordions()` and `scrollTargetId` (including
+  `homeGameVisibility`), measured `stickyHeaderHeight` via `onLayout` and passed it to `<Accordion>`,
+  and retried `scrollIntoView` briefly until the target card is laid out.
+- **`frontend/docs/calendar.tsx.md`** — documented `focusCount`, `isLoading`, `stickyHeaderHeight`,
+  `visibleGamesByDate`, filtered `scrollTargetId`, and the focus/layout-aware auto-scroll flow.
+
 ## Added: Device calendar sync and bookmark ICS export
 
 Users can enable local calendar synchronization from the Connection tab. Bookmarked Agenda matches

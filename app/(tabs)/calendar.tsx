@@ -108,6 +108,10 @@ export default function Calendar() {
 
   const scrollViewRef = useRef<ScrollView>(null);
   const ActionButtonRef = useRef<ActionButtonRef>(null);
+  const [focusCount, setFocusCount] = useState(0);
+  const [isLoading, setIsLoading] = useState(false);
+  const [stickyHeaderHeight, setStickyHeaderHeight] = useState(0);
+  const fetchSequenceRef = useRef(0);
   const [allowedLeagues, setAllowedLeagues] = useState<string[]>([]);
   const [reorderModalVisible, setReorderModalVisible] = useState(false);
   const isInternalChange = useRef(false);
@@ -119,7 +123,7 @@ export default function Calendar() {
   const isScrollingHorizontallyRef = useRef(isScrollingHorizontally);
   const abortControllerRef = useRef<AbortController | null>(null);
   const [isTeamAccordionOpen, setIsTeamAccordionOpen] = useState(true);
-  const [isDateAccordionOpen, setIsDateAccordionOpen] = useState(width >= ACCORDION_MAX_WIDTH);
+  const [isDateAccordionOpen, setIsDateAccordionOpen] = useState(true);
   const [datepickerOpen, setDatepickerOpen] = useState(false);
 
   useEffect(() => {
@@ -304,10 +308,38 @@ export default function Calendar() {
     return prefix;
   }, [dateRange, isDateAccordionOpen]);
 
+  const visibleGamesByDate = useMemo(() => {
+    if (!games || Object.keys(games).length === 0) return [];
+
+    const startStr = readableDate(dateRange.startDate);
+    const endStr = readableDate(dateRange.endDate);
+
+    return Object.keys(games)
+      .sort((a, b) => a.localeCompare(b))
+      .filter((date) => date >= startStr && date <= endStr)
+      .map((date) => {
+        const dayGames = Array.isArray(games[date]) ? games[date] : [];
+        const gamesForDate = dayGames.filter(
+          (g) =>
+            g.isActive !== false &&
+            filteredTeamsSelected.some((teamId) => teamsMatchSelection(g.teamSelectedId, teamId)) &&
+            !hiddenTeams.some((teamId) => teamsMatchSelection(g.teamSelectedId, teamId)),
+        );
+        return { date, gamesForDate };
+      })
+      .filter(({ gamesForDate }) => gamesForDate.length > 0);
+  }, [games, dateRange.startDate, dateRange.endDate, filteredTeamsSelected, hiddenTeams]);
+
   const scrollTargetId = useMemo(() => {
-    const allGames = Object.values(games).flat();
-    return getClosestCalendarGameId(allGames);
-  }, [games]);
+    const visibleGames = visibleGamesByDate.flatMap(({ gamesForDate }) =>
+      gamesForDate.filter((g) => {
+        if (homeGameVisibility === 'all') return true;
+        const isHomeGame = g.teamSelectedId === g.homeTeamId;
+        return homeGameVisibility === 'home' ? isHomeGame : !isHomeGame;
+      }),
+    );
+    return getClosestCalendarGameId(visibleGames);
+  }, [visibleGamesByDate, homeGameVisibility]);
 
   const storeTeamsSelected = useCallback(
     async (teamsSelectedIds: string[], teamsList?: Team[], syncToDB: boolean = true) => {
@@ -460,6 +492,8 @@ export default function Calendar() {
       signal?: AbortSignal,
     ): Promise<void> => {
       if (teamsSelected && teamsSelected.length !== 0) {
+        const seq = ++fetchSequenceRef.current;
+        setIsLoading(true);
         let start = readableDate(dateRange.startDate);
         let end = readableDate(dateRange.endDate);
         if (startDate && endDate) {
@@ -473,14 +507,18 @@ export default function Calendar() {
             `${EXPO_PUBLIC_API_BASE_URL}/games/filter?startDate=${start}&endDate=${end}&teamSelectedIds=${expandedTeamIds.join(',')}`,
             { signal },
           );
-          if (signal?.aborted) return;
+          if (signal?.aborted || fetchSequenceRef.current !== seq) return;
           const gamesData = await response.json();
-          if (signal?.aborted) return;
+          if (signal?.aborted || fetchSequenceRef.current !== seq) return;
           saveCache('gamesData', gamesData);
           setGames(gamesData);
         } catch (error: unknown) {
           if (signal?.aborted) return;
           console.error(error);
+        } finally {
+          if (fetchSequenceRef.current === seq) {
+            setIsLoading(false);
+          }
         }
       }
     },
@@ -712,25 +750,9 @@ export default function Calendar() {
   }, [filteredGamesSelected, gamesModalVisible, closeGamesModal]);
 
   const displayAccordions = () => {
-    if (!games || Object.keys(games).length === 0) return null;
+    if (visibleGamesByDate.length === 0) return null;
 
-    const sortedDates = Object.keys(games).sort((a, b) => a.localeCompare(b));
-
-    return sortedDates.map((date, index) => {
-      const startStr = readableDate(dateRange.startDate);
-      const endStr = readableDate(dateRange.endDate);
-
-      if (date < startStr || date > endStr) return null;
-
-      const gamesForDate = games[date].filter(
-        (g) =>
-          g.isActive !== false &&
-          filteredTeamsSelected.some((teamId) => teamsMatchSelection(g.teamSelectedId, teamId)) &&
-          !hiddenTeams.some((teamId) => teamsMatchSelection(g.teamSelectedId, teamId)),
-      );
-
-      if (gamesForDate.length === 0) return null;
-
+    return visibleGamesByDate.map(({ date, gamesForDate }, index) => {
       const [year, month, day] = date.split('-').map(Number);
       const gameDate = new Date(year, month - 1, day);
 
@@ -751,6 +773,7 @@ export default function Calendar() {
             showDate={false}
             gamesSelected={gamesSelected}
             onSelection={handleGamesSelection}
+            filtersHeaderHeight={stickyHeaderHeight}
             homeGameVisibility={homeGameVisibility}
           />
         </div>
@@ -766,22 +789,36 @@ export default function Calendar() {
   }, [firestoreReady]);
 
   useEffect(() => {
-    const selectionChangePending = false;
-    const shouldAutoScroll = scrollTargetId;
-    if (shouldAutoScroll && scrollTargetId) {
-      const timer = setTimeout(() => {
-        const el = document.getElementById(`game-${scrollTargetId}`);
-        if (el && typeof el.scrollIntoView === 'function') {
-          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
-      }, 800);
-      return () => clearTimeout(timer);
-    }
-  }, [scrollTargetId]);
+    if (!scrollTargetId || isLoading || typeof document === 'undefined') return;
+
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let attempts = 0;
+
+    const tryScroll = () => {
+      if (cancelled) return;
+      const el = document.getElementById(`game-${scrollTargetId}`);
+      const hasLayout = el && el.getBoundingClientRect().height > 0;
+      if (el && hasLayout && typeof el.scrollIntoView === 'function') {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
+      attempts += 1;
+      if (attempts < 6) {
+        timer = setTimeout(tryScroll, 250);
+      }
+    };
+
+    timer = setTimeout(tryScroll, 350);
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [scrollTargetId, isLoading, focusCount]);
 
   useFocusEffect(
     useCallback(() => {
-      scrollViewRef.current?.scrollTo({ y: 0, animated: false });
+      setFocusCount((c) => c + 1);
     }, []),
   );
 
@@ -890,7 +927,13 @@ export default function Calendar() {
         scrollEventThrottle={16}
       >
         <div style={{ position: 'sticky', top: 0, zIndex: 10 }}>
-          <ThemedView style={{ backgroundColor }}>
+          <ThemedView
+            style={{ backgroundColor }}
+            onLayout={(event) => {
+              const nextHeight = Math.round(event.nativeEvent.layout.height);
+              setStickyHeaderHeight((prev) => (prev === nextHeight ? prev : nextHeight));
+            }}
+          >
             <PageHeader
               rightElement={<HomeGameToggle value={homeGameVisibility} onValueChange={handleHomeGameToggle} />}
             />
