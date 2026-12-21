@@ -2,6 +2,13 @@
 
 > **📚 Per-file documentation:** For detailed AI-readable documentation of each file, see the [`frontend/docs/`](./docs/) directory. Each file has a corresponding `.md` file explaining its purpose, features, state, functions, and data flow.
 
+## Fixed: League-grouped past-day view only when every game is finished
+
+On the Game of the Day tab, a past date was always rendered grouped by league (`GET /games/league-day`). When some games of that day were still in progress (e.g. US games played late in the day while the local date had already rolled over), the in-progress games disappeared because the league-grouped payload replaced the hourly view entirely. The screen now falls back to the **hourly** view for a past day unless every game of that day is finished (`FINAL`, `FINISHED`, `DELAYED`/interrupted, or raw `POSTPONED`/`CANCELLED`), so in-progress games remain visible. If no game has started yet (all scheduled), the hourly view is also used.
+
+- **`frontend/app/(tabs)/index.tsx`** — `getGamesFromApi()` checks whether every game of a past day is finished (including `DELAYED`, `POSTPONED`, `CANCELLED`) before showing the league grouping; otherwise it fetches and renders the hourly view. `visibleSections` uses league grouping only when `leagueDayGroups` is non-empty, otherwise the hourly groups.
+- **`frontend/docs/index.tsx.md`** — documented the conditional league grouping and the `leagueDayGroups` state.
+
 ## Fixed: Calendar auto-scroll to the nearest game on focus and mobile layout
 
 Arriving on the Calendar tab (especially in mobile layout) could stay at the top or scroll behind

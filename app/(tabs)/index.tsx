@@ -570,10 +570,12 @@ const GameofTheDayContent = () => {
       .filter((group) => group.games.length > 0);
   }, [leagueDayGroups, selectLeagues, teamSelectedId, selectedTeamUniqueId, activeFilter, favoriteTeams, gamesSelected]);
 
-  // Sections actually rendered: one per league for a past day, one per hour
-  // group otherwise.
+  // Sections actually rendered: one per league for a past day where every
+  // game is finished, one per hour group otherwise (today/future, or a past
+  // day that still has in-progress games).
   const visibleSections = useMemo(() => {
-    if (isPastDay) {
+    const useLeagueGrouping = isPastDay && leagueDayGroups.length > 0;
+    if (useLeagueGrouping) {
       return visibleLeagueGroups.map((group) => ({
         key: group.key,
         label: group.key,
@@ -600,15 +602,46 @@ const GameofTheDayContent = () => {
           delete gamesDayCache.current[YYYYMMDD];
           saveCache('gamesDay', gamesDayCache.current);
         }
-        // Past dates are grouped by league instead of by hour: the backend
-        // builds the groups and their order, so the screen only has to render
-        // the payload. Favorite filtering is client-side (star chip of the
-        // league filter), so the backend favorites section is not requested.
+        // Past dates are grouped by league instead of by hour, but only when
+        // every game of the day is finished (final, finished, delayed /
+        // interrupted, or postponed / cancelled). If some games are still in
+        // progress (e.g. US games played late in the day while the local date
+        // has already rolled over), or if no game has started yet (all
+        // scheduled), fall back to the hourly view.
         try {
           const groups = await fetchGamesByLeagueDay(YYYYMMDD, 1000, undefined, signal);
           if (signal?.aborted) return;
-          setLeagueDayGroups(groups);
-          setGames(dedupeGames(groups.flatMap((group) => group.games)));
+          const allGames = groups.flatMap((group) => group.games);
+          const allFinished =
+            allGames.length > 0 &&
+            allGames.every((g) => {
+              const status = getGamesStatus(g);
+              const rawStatus = (g.gameStatus ?? '').toUpperCase();
+              return (
+                status === GameStatus.FINISHED ||
+                status === GameStatus.FINAL ||
+                status === GameStatus.DELAYED ||
+                rawStatus.includes('POSTPONED') ||
+                rawStatus.includes('CANCELLED')
+              );
+            });
+          if (allFinished) {
+            setLeagueDayGroups(groups);
+            setGames(dedupeGames(allGames));
+          } else {
+            setLeagueDayGroups([]);
+            const gamesByHourData = await fetchGamesByHour(
+              YYYYMMDD,
+              1000,
+              undefined,
+              signal,
+            );
+            if (signal?.aborted) return;
+            const hourlyGames = Object.values(gamesByHourData).flat();
+            setGames(hourlyGames);
+            gamesDayCache.current[YYYYMMDD] = hourlyGames;
+            persistPrunedGamesCache();
+          }
         } catch (error: unknown) {
           if (signal?.aborted) return;
           console.error(error);
