@@ -2,6 +2,15 @@
 
 > **📚 Per-file documentation:** For detailed AI-readable documentation of each file, see the [`frontend/docs/`](./docs/) directory. Each file has a corresponding `.md` file explaining its purpose, features, state, functions, and data flow.
 
+## Added: Minor college league logo support in `UniversityLogos.tsx` (NAIA, NCAA D2, NCCAA)
+
+Lower-division college team logos are now merged into `UniversityLogos.tsx` during `POST /teams/refresh`, without storing those teams in MongoDB. This allows their logos to display correctly in the UI.
+
+- **`frontend/constants/UniversityLogos.tsx`** — merged with minor-league logos (additive-only, never overwrites existing non-empty values).
+- **`backend/src/utils/enum.ts`** — added `NAIA`, `NCAAD2`, `NCCAA` to the `League` enum.
+- **`backend/src/teams/teams.service.ts`** — `getTeams()` skips MongoDB storage for minor-league teams; `mergeMinorLeagueLogos()` writes logos to frontend mirror.
+- **`updateLeagues.js`** — filters out minor-league teams from Teams.tsx and merges their logos into `UniversityLogos.tsx`.
+
 ## Added: Extra-time ending badge (`OT` / `SO` / `AET` / `PEN` / extra innings) on cards and modal
 
 Finished games that went beyond regulation now show their ending label (distinguishing `OT`,
