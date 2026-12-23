@@ -6,7 +6,10 @@ The **GameModal** component displays a detailed game popup with team logos, reco
 
 ## Key Features
 
-- **Detailed game view** — team logos, names, records, score or `@` separator
+- **Detailed game view** — team logos, names, records, score or `@` separator, plus an
+  absolute-positioned `gameEndType` badge (`OT`, `2OT`, `SO`, `AET`, `PEN`, `11 INN`, …) centered
+  above the score (`top: -16` inside `scoreContainer`) for finished games so the score never shifts
+  vertically between regulation and extra-time games
 - **Live score fetch** — polls `fetchLiveScores` for games within -15min to +5h of start
 - **Live status** — detects in-progress games and displays clock/period text
 - **Favorite toggle** — star buttons to add teams to favorites (respects `maxFavoritesNumber`). On compact screens, the star sits below the team name; both names use the same font size based on the longer name in the matchup, fill their team column's available width, and shrink as needed to stay within two lines. Wider screens keep the historical inline star placement and normal font size

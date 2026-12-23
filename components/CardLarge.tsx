@@ -2,7 +2,7 @@ import { ThemedText } from '@/components/ThemedText';
 import { maxFavoritesNumber } from '@/constants/Constants';
 import { GameStatus, leagueLogos } from '@/constants/enum';
 import { useAuth } from '@/context/AuthContext';
-import { getGamesStatus, isGameAwaitingFinalization } from '@/utils/date';
+import { getGameEndType, getGamesStatus, isGameAwaitingFinalization } from '@/utils/date';
 import { getCache, saveCache } from '@/utils/fetchData';
 import { emitGameSelectionChanged } from '@/utils/gameSelectionEvents';
 import { syncToFirestore } from '@/utils/syncService';
@@ -678,6 +678,11 @@ export default function CardLarge({
   const shouldShowReveal =
     hasScore && !forceShowScores && (!showScores || shouldHideFavoriteScores) && !scoreRevealed;
 
+  const gameEndTypeLabel =
+    hasScore && !isLive && (status === GameStatus.FINISHED || status === GameStatus.FINAL)
+      ? getGameEndType(data)
+      : null;
+
   const centerScoreVs = (
     <View style={{ height: 80, justifyContent: 'center', alignItems: 'center' }}>
       {shouldShowReveal ? (
@@ -694,7 +699,19 @@ export default function CardLarge({
             </ThemedText>
           </TouchableOpacity>
         ) : hasScore ? (
-          <View style={styles.scoreRow}>
+          <>
+            {gameEndTypeLabel && (
+              <ThemedText
+                lightColor="#475569"
+                darkColor="#94a3b8"
+                style={[styles.gameEndTypeLabel, verticalMode && { top: 6 }]}
+                pointerEvents="none"
+                testID="card-game-end-type"
+              >
+                {gameEndTypeLabel}
+              </ThemedText>
+            )}
+            <View style={styles.scoreRow}>
             <ThemedText
               lightColor="#0f172a"
               darkColor="#ffffff"
@@ -716,7 +733,8 @@ export default function CardLarge({
             >
               {homeTeamScore}
             </ThemedText>
-          </View>
+            </View>
+          </>
         ) : (
           <ThemedText
             lightColor="#475569"
@@ -1248,6 +1266,17 @@ const styles = StyleSheet.create({
   scoreRow: {
     flexDirection: 'row',
     alignItems: 'center',
+  },
+  gameEndTypeLabel: {
+    position: 'absolute',
+    top: 2,
+    left: 0,
+    right: 0,
+    textAlign: 'center',
+    fontSize: 10,
+    lineHeight: 12,
+    fontWeight: '700',
+    letterSpacing: 0.5,
   },
   scoreNumber: {
     fontSize: 40,

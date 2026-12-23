@@ -3,6 +3,7 @@ import { maxFavoritesNumber } from '@/constants/Constants';
 import { GameStatus, League, leagueMapping } from '@/constants/enum';
 import {
   GameOutcome,
+  getGameEndType,
   getGamesStatus,
   getRecentForm,
   isGameAwaitingFinalization,
@@ -279,6 +280,12 @@ export default function GameModal({
         : `${gameClock} - ${livePeriodText}`
       : gameClock || livePeriodText || translateWord('inProgress');
   const showLiveScoreNumbers = hasScore;
+  const gameEndTypeLabel =
+    showLiveScoreNumbers &&
+    !isLive &&
+    ((status as GameStatus) === GameStatus.FINISHED || (status as GameStatus) === GameStatus.FINAL)
+      ? getGameEndType(displayData)
+      : null;
   const serviceReportsNotTerminated =
     isLive ||
     (!!gameStatus &&
@@ -608,6 +615,17 @@ export default function GameModal({
 
               {showLiveScoreNumbers ? (
                 <View style={styles.scoreContainer}>
+                  {gameEndTypeLabel && (
+                    <ThemedText
+                      lightColor="#475569"
+                      darkColor="#94a3b8"
+                      style={styles.gameEndTypeLabel}
+                      pointerEvents="none"
+                      testID="modal-game-end-type"
+                    >
+                      {gameEndTypeLabel}
+                    </ThemedText>
+                  )}
                   <ThemedText lightColor="#0f172a" darkColor="#ffffff" style={styles.scoreText}>
                     {awayTeamScore}
                   </ThemedText>
@@ -943,6 +961,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 70,
+  },
+  gameEndTypeLabel: {
+    position: 'absolute',
+    top: -16,
+    left: 0,
+    right: 0,
+    textAlign: 'center',
+    fontSize: 11,
+    lineHeight: 13,
+    fontWeight: '700',
+    letterSpacing: 0.5,
   },
   modalVsText: {
     fontSize: 24,

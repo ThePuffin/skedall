@@ -52,6 +52,7 @@ Represents a formatted game object returned by the API:
 | `gameStatus?`             | `string`         | Game status (e.g., "FINAL", "1st", "OT") |
 | `gameClock?`              | `string`         | Game clock                               |
 | `gamePeriod?`             | `number`         | Game period                              |
+| `gameEndType?`            | `string`         | Normalized extra-time ending type for finished games (e.g., `"OT"`, `"2OT"`, `"SO"`, `"AET"`, `"PEN"`, `"11 INN"`) |
 | `seriesSummary?`          | `string`         | Series/doubleheader note (ESPN headline) |
 | `seriesStatus?`           | `string`         | Series status summary                    |
 

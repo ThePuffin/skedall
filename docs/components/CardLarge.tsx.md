@@ -18,6 +18,11 @@ The **CardLarge** component displays a single game as a card with team logos, sc
   module memory for the app session, keyed by the unordered team pair and UTC start
   hour rather than provider game ID, so the reveal is shared across tabs and restored
   when a card remounts after navigation.
+- **Game end type badge (`OT`, `SO`, `AET`, `PEN`, `11 INN`, …)** — for finished games whose
+  score is visible (never when hidden/revealable and never while live), renders the label from
+  `getGameEndType(data)` centered above the score using `position: 'absolute'` inside the fixed
+  `height: 80` `centerScoreVs` container (`top: 2`, or `top: 6` in `verticalMode`), guaranteeing zero
+  vertical shift of the score between regulation and extra-time games.
 - **Live badge** — pulsing red dot for live games
 - **Game status** — displays period, clock, final, postponed, etc.
 - **Favorite stars** — add/remove favorite teams

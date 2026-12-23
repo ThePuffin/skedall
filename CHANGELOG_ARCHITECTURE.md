@@ -2,6 +2,30 @@
 
 > **📚 Per-file documentation:** For detailed AI-readable documentation of each file, see the [`frontend/docs/`](./docs/) directory. Each file has a corresponding `.md` file explaining its purpose, features, state, functions, and data flow.
 
+## Added: Extra-time ending badge (`OT` / `SO` / `AET` / `PEN` / extra innings) on cards and modal
+
+Finished games that went beyond regulation now show their ending label (distinguishing `OT`,
+multi-OT, `SO`, `AET`, `PEN`, and baseball extra innings across all sports) centered above the
+score on both `CardLarge` and `GameModal`. The badge uses `position: 'absolute'` so the score never
+shifts vertically between regulation and extra-time games, and it stays hidden on `CardLarge` when
+the score itself is hidden to avoid spoilers.
+
+### Changes
+
+- **`frontend/utils/types.tsx`** — added optional `gameEndType?: string` to `GameFormatted`.
+- **`frontend/utils/date.ts`** — added `getGameEndType(game)` (persisted `gameEndType` first, then
+  legacy finished status suffix parsing, then unambiguous per-league `gamePeriod` fallback).
+- **`frontend/components/CardLarge.tsx`** — rendered `gameEndTypeLabel` with `position: 'absolute'`
+  inside the fixed `height: 80` `centerScoreVs` box (`top: 2`, `top: 6` in `verticalMode`) only when
+  scores are visible and the game is finished.
+- **`frontend/components/GameModal.tsx`** — rendered `gameEndTypeLabel` with `position: 'absolute'`
+  (`top: -16`) inside `scoreContainer` for finished games.
+- **`frontend/utils/date.test.ts`** and **`frontend/components/__tests__/GameModal-test.tsx`** —
+  added unit tests for `getGameEndType` and modal badge rendering.
+- **`frontend/docs/types.tsx.md`**, **`frontend/docs/date.ts.md`**,
+  **`frontend/docs/components/CardLarge.tsx.md`**, **`frontend/docs/components/GameModal.tsx.md`** —
+  updated documentation.
+
 ## Fixed: League-grouped past-day view only when every game is finished
 
 On the Game of the Day tab, a past date was always rendered grouped by league (`GET /games/league-day`). When some games of that day were still in progress (e.g. US games played late in the day while the local date had already rolled over), the in-progress games disappeared because the league-grouped payload replaced the hourly view entirely. The screen now falls back to the **hourly** view for a past day unless every game of that day is finished (`FINAL`, `FINISHED`, `DELAYED`/interrupted, or raw `POSTPONED`/`CANCELLED`), so in-progress games remain visible. If no game has started yet (all scheduled), the hourly view is also used.
